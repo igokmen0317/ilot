@@ -1,0 +1,87 @@
+import AppKit
+import ServiceManagement
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let state = IslandState()
+    private var island: IslandController?
+    private var statusItem: NSStatusItem?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        island = IslandController(state: state)
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "capsule.tophalf.filled", accessibilityDescription: "Îlot")
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+
+        // --demo [accueil|claude|etagere|presse] : contenu factice et îlot ouvert, pour les captures.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--demo") {
+            state.loadDemo(tab: args.count > i + 1 ? args[i + 1] : nil)
+        } else if !UserDefaults.standard.bool(forKey: "dejaLance") {
+            // Premier lancement : on montre où se trouve l'îlot.
+            UserDefaults.standard.set(true, forKey: "dejaLance")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.state.open(hold: 5) }
+        }
+    }
+
+    /// Rouvrir l'app depuis le Finder ou Spotlight montre l'îlot.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        state.open(hold: 3)
+        return false
+    }
+
+    // Le menu est reconstruit à chaque ouverture pour refléter l'état courant.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        add(to: menu, "Ouvrir l'îlot", #selector(openIsland), on: false)
+        menu.addItem(.separator())
+        add(to: menu, "Lancer à l'ouverture de session", #selector(toggleLogin),
+            on: SMAppService.mainApp.status == .enabled)
+        add(to: menu, "Suivre Claude Code", #selector(toggleClaude), on: state.claude.installed)
+        add(to: menu, "Suivre l'app Claude", #selector(toggleClaudeApp), on: state.claude.app.enabled)
+        if state.claude.app.enabled {
+            add(to: menu, "Copier le diagnostic de l'app Claude", #selector(copyReport), on: false)
+        }
+        add(to: menu, "Historique du presse-papiers", #selector(toggleClipboard), on: state.clipboard.enabled)
+        add(to: menu, "Effacer l'historique", #selector(clearClipboard), on: false)
+        menu.addItem(.separator())
+        add(to: menu, "Quitter Îlot", #selector(quit), on: false)
+    }
+
+    private func add(to menu: NSMenu, _ title: String, _ action: Selector, on: Bool) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.state = on ? .on : .off
+        menu.addItem(item)
+    }
+
+    @objc private func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSApp.activate(ignoringOtherApps: true)
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    @objc private func openIsland() { state.open(hold: 3) }
+    @objc private func toggleClaude() { state.claude.toggle() }
+    @objc private func toggleClaudeApp() { state.claude.app.toggle() }
+    @objc private func copyReport() {
+        state.claude.app.report { [state] text in
+            state.clipboard.copy(text)
+            state.show(Flash(symbol: "doc.on.doc.fill", text: "Copié"))
+        }
+    }
+    @objc private func toggleClipboard() { state.clipboard.enabled.toggle() }
+    @objc private func clearClipboard() { state.clipboard.items.removeAll() }
+    @objc private func quit() { NSApp.terminate(nil) }
+}

@@ -1,0 +1,500 @@
+import SwiftUI
+
+struct IslandView: View {
+    @ObservedObject var state: IslandState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if state.expanded {
+                ExpandedView(state: state)
+                    .frame(width: IslandState.expandedSize.width, height: IslandState.expandedSize.height)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            } else {
+                CollapsedView(state: state)
+                    .frame(width: state.collapsedSize.width, height: state.collapsedSize.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture { state.open() }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Îlot")
+                    .accessibilityValue(state.summary)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { state.open(hold: 10) }
+                    .transition(.opacity)
+            }
+        }
+        .frame(width: state.size.width, height: state.size.height, alignment: .top)
+        .background(.black)
+        .clipShape(shape)
+        .contentShape(shape)
+        .dropDestination(for: URL.self) { urls, _ in
+            state.addToShelf(urls)
+            return urls.contains(where: \.isFileURL)
+        } isTargeted: { targeted in
+            state.dropTargeted = targeted
+            if targeted {
+                state.open()
+                state.tab = .shelf
+            }
+        }
+        .overlay(shape.stroke(.blue, lineWidth: state.dropTargeted ? 2 : 0))
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.36, dampingFraction: 0.8), value: state.size)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var shape: UnevenRoundedRectangle {
+        let radius: CGFloat = state.expanded ? 26 : 11
+        return UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
+    }
+}
+
+// MARK: - Replié
+
+/// Le centre reste vide : il est caché par l'encoche physique.
+struct CollapsedView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        if state.hasActivity {
+            HStack(spacing: 0) {
+                left.frame(width: IslandState.wing)
+                Spacer(minLength: 0)
+                right.frame(width: IslandState.wing)
+            }
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .frame(maxHeight: .infinity)
+        } else {
+            Color.clear
+        }
+    }
+
+    @ViewBuilder private var left: some View {
+        if let flash = state.flash {
+            Image(systemName: flash.symbol)
+        } else if !state.claude.waiting.isEmpty {
+            Image(systemName: "hand.raised.fill").foregroundStyle(.yellow)
+        } else if state.timer.isActive {
+            Image(systemName: "timer").foregroundStyle(.orange)
+        } else if !state.claude.working.isEmpty {
+            Image(systemName: "terminal.fill").foregroundStyle(.cyan)
+        } else {
+            Image(systemName: "music.note").foregroundStyle(.pink)
+        }
+    }
+
+    @ViewBuilder private var right: some View {
+        if let flash = state.flash {
+            Text(flash.text)
+        } else if !state.claude.waiting.isEmpty {
+            Text("Claude").foregroundStyle(.yellow)
+        } else if state.timer.isActive {
+            Text(state.timer.label).foregroundStyle(.orange)
+        } else if !state.claude.working.isEmpty {
+            HStack(spacing: 4) {
+                if state.claude.working.count > 1 { Text("\(state.claude.working.count)") }
+                Pulse(symbol: "ellipsis")
+            }
+            .foregroundStyle(.cyan)
+        } else {
+            Pulse(symbol: "waveform")
+                .foregroundStyle(.pink)
+        }
+    }
+}
+
+// MARK: - Déplié
+
+struct ExpandedView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header.frame(height: max(state.notch.height, 32))
+            Group {
+                switch state.tab {
+                case .home: HomeView(state: state)
+                case .claude: ClaudeView(state: state)
+                case .shelf: ShelfView(state: state)
+                case .clipboard: ClipboardView(state: state)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(EdgeInsets(top: 8, leading: 20, bottom: 18, trailing: 20))
+        }
+        .foregroundStyle(.white)
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                Button { state.tab = tab } label: {
+                    Image(systemName: tab.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 34, height: 24)
+                        .background(state.tab == tab ? Color.white.opacity(0.16) : .clear, in: Capsule())
+                        .foregroundStyle(state.tab == tab ? .white : .gray)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(Soft("onglet-\(tab.rawValue)"))
+                .help(tab.title)
+                .accessibilityLabel(tab.title)
+            }
+            Spacer()
+            if let percent = state.battery.percent {
+                HStack(spacing: 4) {
+                    if state.battery.charging { Image(systemName: "bolt.fill") }
+                    Text("\(percent) %").monospacedDigit()
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(state.battery.charging ? .green : percent <= 20 ? .red : .white)
+            }
+        }
+        .padding(.horizontal, 18)
+    }
+}
+
+struct HomeView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        HStack(spacing: 14) {
+            media.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Card())
+            timer.frame(width: 190).frame(maxHeight: .infinity).modifier(Card())
+        }
+    }
+
+    @ViewBuilder private var media: some View {
+        if state.media.denied {
+            VStack(spacing: 10) {
+                Text("Autorise Îlot à piloter ton lecteur dans Réglages › Confidentialité › Automatisation")
+                    .font(.system(size: 12)).multilineTextAlignment(.center)
+                pill("Ouvrir les Réglages", state.media.openSettings)
+            }
+            .padding(12)
+        } else if let track = state.media.track {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(track.artist).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
+                }
+                HStack(spacing: 22) {
+                    control("backward.fill", "Précédent", state.media.previous)
+                    control(state.media.isPlaying ? "pause.fill" : "play.fill",
+                            state.media.isPlaying ? "Pause" : "Lecture", state.media.playPause)
+                    control("forward.fill", "Suivant", state.media.next)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(14)
+        } else if state.media.unknownPlayer != nil {
+            VStack(spacing: 10) {
+                Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(.gray)
+                pill("Afficher le titre en cours", state.media.askCurrent)
+            }
+        } else {
+            Placeholder(symbol: "music.note", text: "Lance un titre dans Musique ou Spotify")
+        }
+    }
+
+    private func control(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18)).frame(width: 32, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(Soft("media-\(symbol)"))
+        .accessibilityLabel(label)
+    }
+
+    private var timer: some View {
+        VStack(spacing: 10) {
+            if state.timer.isActive {
+                Text(state.timer.label)
+                    .font(.system(size: 30, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.orange)
+                HStack(spacing: 8) {
+                    pill("+5 min") { state.timer.add(minutes: 5) }
+                    pill("Arrêter") { state.timer.cancel() }
+                }
+            } else {
+                Label("Minuteur", systemImage: "timer").font(.system(size: 13, weight: .semibold))
+                HStack(spacing: 6) {
+                    ForEach([5, 15, 25], id: \.self) { minutes in
+                        pill("\(minutes) min") { state.timer.start(minutes: minutes) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func pill(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .fixedSize()
+                .padding(.horizontal, 9).padding(.vertical, 6)
+                .background(.white.opacity(0.14), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(Soft("pilule-\(title)"))
+    }
+}
+
+struct ClaudeView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        let app = state.claude.app
+        if state.claude.sessions.isEmpty, state.claude.installed, app.enabled, app.trusted {
+            Placeholder(symbol: "terminal", text: "Tes sessions Claude Code et les réponses en cours dans l'app Claude apparaîtront ici")
+                .modifier(Card())
+        } else {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 6) {
+                    if app.needsPermission {
+                        setup("App Claude", "Coche Îlot dans Réglages › Confidentialité › Accessibilité",
+                              "Ouvrir", app.openSettings)
+                    }
+                    ForEach(state.claude.sessions, content: row)
+                    if state.claude.sessions.isEmpty {
+                        if !state.claude.installed {
+                            setup("Claude Code", "Ajoute des hooks à ~/.claude/settings.json, original sauvegardé",
+                                  "Activer", state.claude.toggle)
+                        }
+                        if !app.enabled {
+                            setup("App Claude", "Voir quand une réponse est finie. Demande l'accès Accessibilité",
+                                  "Activer", app.toggle)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func setup(_ title: String, _ detail: String, _ button: String, _ action: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 12, weight: .semibold))
+                Text(detail).font(.system(size: 11)).foregroundStyle(.gray).lineLimit(1)
+            }
+            Spacer()
+            Button(action: action) {
+                Text(button)
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.white.opacity(0.18), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(Soft("claude-\(title)-\(button)"))
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .modifier(Card(radius: 10))
+    }
+
+    private func row(_ session: ClaudeSession) -> some View {
+        Button { state.claude.reveal(session) } label: {
+            HStack(spacing: 10) {
+                Circle().fill(color(session.status)).frame(width: 8, height: 8)
+                Text(session.project).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(label(session)).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
+                Spacer()
+                Text(session.since, style: .timer)
+                    .font(.system(size: 11).monospacedDigit()).foregroundStyle(.gray)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .modifier(Card(radius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Soft("claude-\(session.id)"))
+        .help("Revenir à l'app")
+    }
+
+    private func label(_ session: ClaudeSession) -> String {
+        switch session.status {
+        case .waiting: return "attend ta réponse"
+        case .working: return session.id == "app-claude" ? "écrit" : session.tool.map { "travaille · \($0)" } ?? "réfléchit"
+        case .done: return "a fini"
+        case .idle: return "au repos"
+        }
+    }
+
+    private func color(_ status: ClaudeSession.Status) -> Color {
+        switch status {
+        case .waiting: return .yellow
+        case .working: return .cyan
+        case .done: return .green
+        case .idle: return .gray
+        }
+    }
+}
+
+struct ShelfView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        if state.shelf.isEmpty {
+            Placeholder(symbol: "tray.and.arrow.down", text: "Glisse des fichiers ici pour les garder sous la main")
+                .modifier(Card())
+        } else {
+            VStack(alignment: .trailing, spacing: 6) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) { ForEach(state.shelf, id: \.self, content: item) }
+                }
+                Button("Tout retirer") { state.shelf.removeAll() }
+                    .buttonStyle(Soft("etagere-vider")).font(.system(size: 11)).foregroundStyle(.gray)
+            }
+        }
+    }
+
+    private func item(_ url: URL) -> some View {
+        VStack(spacing: 4) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 52, height: 52)
+            Text(url.lastPathComponent).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+        }
+        .frame(width: 88)
+        .padding(.vertical, 8)
+        .modifier(Card())
+        .overlay(alignment: .topTrailing) {
+            Button { state.shelf.removeAll { $0 == url } } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14)).foregroundStyle(.white, .gray.opacity(0.6))
+                    .padding(5).contentShape(Rectangle())
+            }
+            .buttonStyle(Soft("etagere-\(url.path)"))
+            .help("Retirer de l'étagère")
+            .accessibilityLabel("Retirer \(url.lastPathComponent)")
+        }
+        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+        .contextMenu {
+            Button("Ouvrir") { NSWorkspace.shared.open(url) }
+            Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Retirer") { state.shelf.removeAll { $0 == url } }
+        }
+        .help(url.path)
+    }
+}
+
+struct ClipboardView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        if state.clipboard.items.isEmpty {
+            Placeholder(symbol: "doc.on.clipboard",
+                        text: state.clipboard.enabled ? "Les textes copiés apparaîtront ici"
+                                                      : "Historique désactivé dans le menu d'Îlot")
+                .modifier(Card())
+        } else {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 6) {
+                    ForEach(state.clipboard.items, id: \.self) { text in
+                        Button {
+                            state.clipboard.copy(text)
+                            state.copied = text
+                        } label: {
+                            HStack {
+                                Text(preview(text))
+                                    .font(.system(size: 12)).lineLimit(1)
+                                Spacer()
+                                if state.copied == text {
+                                    Label("Copié", systemImage: "checkmark")
+                                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
+                                } else {
+                                    Image(systemName: "doc.on.doc").font(.system(size: 11)).foregroundStyle(.gray)
+                                }
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .modifier(Card(radius: 10))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(Soft("presse-\(text.hashValue)"))
+                        .help("Copier de nouveau")
+                    }
+                }
+            }
+            .task(id: state.copied) {
+                guard state.copied != nil, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+                state.copied = nil
+            }
+        }
+    }
+
+    /// Une ligne lisible, même pour un texte très long ou sur plusieurs lignes.
+    private func preview(_ text: String) -> String {
+        text.prefix(400).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+}
+
+// MARK: - Éléments communs
+
+/// Icône qui s'anime par paliers. `symbolEffect` redessine à chaque image de l'écran
+/// et coûtait à lui seul plusieurs pour cent de processeur, en continu pendant la musique.
+struct Pulse: View {
+    let symbol: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if reduceMotion {
+            Image(systemName: symbol)
+        } else {
+            TimelineView(.periodic(from: .now, by: 0.6)) { context in
+                let step = Int(context.date.timeIntervalSinceReferenceDate / 0.6) % 3
+                Image(systemName: symbol, variableValue: Double(step + 1) / 3)
+            }
+        }
+    }
+}
+
+/// Bouton survolé. Partagé plutôt que gardé dans un `@State` : depuis le SDK macOS 27, `@State` est
+/// une macro absente des outils en ligne de commande, et l'app ne compilerait plus sans Xcode.
+@MainActor
+final class Hover: ObservableObject {
+    static let shared = Hover()
+    @Published var id: String?
+}
+
+/// Bouton sans décor qui réagit au survol et au clic. `id` doit être unique dans l'îlot.
+struct Soft: ButtonStyle {
+    let id: String
+    init(_ id: String) { self.id = id }
+
+    func makeBody(configuration: Configuration) -> some View { Face(id: id, configuration: configuration) }
+
+    private struct Face: View {
+        let id: String
+        let configuration: Configuration
+        @ObservedObject var hover: Hover = .shared
+
+        var body: some View {
+            configuration.label
+                .brightness(hover.id == id ? 0.12 : 0)
+                .opacity(configuration.isPressed ? 0.6 : 1)
+                .onHover { inside in
+                    if inside { hover.id = id } else if hover.id == id { hover.id = nil }
+                }
+                .animation(.easeOut(duration: 0.12), value: hover.id == id)
+        }
+    }
+}
+
+struct Card: ViewModifier {
+    var radius: CGFloat = 16
+    func body(content: Content) -> some View {
+        content.background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+struct Placeholder: View {
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 20))
+            Text(text).font(.system(size: 12)).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(.gray)
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

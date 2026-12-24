@@ -1,0 +1,33 @@
+name: Ilot
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - run: ./test-claude.sh
+      - run: ./test-interface.sh
+      - run: ./test-app.sh
+      - run: ditto -c -k --keepParent build/Ilot.app build/Ilot.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Ilot
+          path: |
+            build/Ilot.zip
+            build/captures
+
+  # Comme chez une personne sans Xcode : outils en ligne de commande seuls, SDK le plus récent.
+  sans-xcode:
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v4
+      - run: ls /Library/Developer/CommandLineTools/SDKs; ls -d /Applications/Xcode*; swift --version
+      - run: ./build.sh
