@@ -4,18 +4,23 @@ import Combine
 @MainActor
 final class ClaudeMonitor: ObservableObject {
     @Published var sessions: [ClaudeSession] = []
-    @Published private(set) var installed = ClaudeInstaller.isInstalled
+    @Published var requests: [ClaudeRequest] = []
+    @Published private(set) var installed = false
     let app = ClaudeAppMonitor()
     private var relay: AnyCancellable?
     var onChange: ((ClaudeSession) -> Void)?
     private var poller: Timer?
     private var isDemo = false
+    private var answered: Set<String> = []
     private var checked: [String: (at: Date, stopped: Bool)] = [:]
 
     var waiting: [ClaudeSession] { sessions.filter { $0.status == .waiting } }
     var working: [ClaudeSession] { sessions.filter { $0.status == .working } }
 
     init() {
+        ClaudeInstaller.upgrade()
+        installed = ClaudeInstaller.isInstalled
+        announce()
         relay = app.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         let poller = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
@@ -42,6 +47,7 @@ final class ClaudeMonitor: ObservableObject {
             found.append(session)
         }
         if let session = app.session { found.append(session) }
+        readRequests(for: found)
         let order: [ClaudeSession.Status] = [.waiting, .working, .done, .idle]
         found.sort {
             let (a, b) = (order.firstIndex(of: $0.status)!, order.firstIndex(of: $1.status)!)
@@ -53,6 +59,43 @@ final class ClaudeMonitor: ObservableObject {
         for session in found {
             // Une session inconnue au lancement d'Îlot n'est pas une nouveauté.
             if let old = before[session.id], old != session.status { onChange?(session) }
+        }
+    }
+
+    /// Signale aux hooks que l'îlot est là pour répondre.
+    private func announce() {
+        ClaudeFiles.makeFolder(ClaudeFiles.sessions)
+        try? "\(getpid())".write(to: ClaudeFiles.app, atomically: true, encoding: .utf8)
+    }
+
+    private func readRequests(for sessions: [ClaudeSession]) {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: ClaudeFiles.requests, includingPropertiesForKeys: nil)) ?? []
+        let waiting = Set(sessions.filter { $0.status == .waiting }.map(\.id))
+        var found: [ClaudeRequest] = []
+        for file in files where file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file),
+                  let request = try? JSONDecoder().decode(ClaudeRequest.self, from: data) else { continue }
+            if let pid = request.pid, kill(pid, 0) != 0, errno == ESRCH {
+                try? FileManager.default.removeItem(at: file)
+            } else if waiting.contains(request.session), !answered.contains(request.id) {
+                found.append(request)
+            }
+        }
+        // Une session Claude Code ouverte dans l'app Claude est déjà suivie par son hook.
+        if found.isEmpty, let request = app.request { found.append(request) }
+        found.sort { $0.created < $1.created }
+        if found != requests { requests = found }
+    }
+
+    func answer(_ request: ClaudeRequest, allow: Bool) {
+        requests.removeAll { $0.id == request.id }
+        guard !isDemo else { return }
+        if request.session == ClaudeAppMonitor.sessionID {
+            app.answer(allow: allow)
+        } else {
+            answered.insert(request.id)
+            try? (allow ? "oui" : "non").write(to: ClaudeFiles.answer(request.id), atomically: true, encoding: .utf8)
         }
     }
 
@@ -104,6 +147,7 @@ final class ClaudeMonitor: ObservableObject {
         do {
             // On relit le fichier : il a pu changer depuis le lancement.
             if ClaudeInstaller.isInstalled { try ClaudeInstaller.uninstall() } else { try ClaudeInstaller.install() }
+            announce()
         } catch {
             NSApp.activate(ignoringOtherApps: true)
             NSAlert(error: error).runModal()
@@ -124,6 +168,8 @@ final class ClaudeMonitor: ObservableObject {
         func demo(_ id: String, _ status: ClaudeSession.Status, _ tool: String?, _ ago: Double) -> ClaudeSession {
             ClaudeSession(id: id, project: id, status: status, tool: tool, since: now - ago, updated: now)
         }
+        requests = [ClaudeRequest(id: "1", session: "site-vitrine", project: "site-vitrine", tool: "Bash",
+                                  detail: "npm run build && rsync -a dist/ serveur:/var/www/", created: now)]
         sessions = [demo("site-vitrine", .waiting, "Bash", 12), demo("mon-app", .working, "Edit", 95),
                     demo("scripts", .done, nil, 240)]
     }

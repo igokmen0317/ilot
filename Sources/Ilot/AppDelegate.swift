@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
 
-        // --demo [accueil|claude|etagere|presse] : contenu factice et îlot ouvert, pour les captures.
+        // --demo [accueil|claude|calendrier|etagere|presse] : contenu factice et îlot ouvert, pour les captures.
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--demo") {
             state.loadDemo(tab: args.count > i + 1 ? args[i + 1] : nil)

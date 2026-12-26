@@ -3,31 +3,25 @@ on: push
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./build.sh
-      - run: ./test-claude.sh
-      - run: ./test-interface.sh
-      - run: ./test-app.sh
-      - run: ditto -c -k --keepParent build/Ilot.app build/Ilot.zip
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Ilot
-          path: |
-            build/Ilot.zip
-            build/captures
-
-  # Comme chez une personne sans Xcode : outils en ligne de commande seuls, SDK le plus récent.
-  sans-xcode:
-    runs-on: macos-26
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, tests: ./test-claude.sh && ./test-interface.sh }
+          - { os: macos-15, tests: ./test-app.sh }
+          - { os: macos-15, tests: ./test-lecture.sh }
+          # Outils en ligne de commande seuls, comme chez une personne sans Xcode, avec le SDK le plus récent.
+          - { os: macos-26, tests: ./test-lecture.sh, outils: /Library/Developer/CommandLineTools }
+    name: ${{ matrix.tests }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
-      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+      DEVELOPER_DIR: ${{ matrix.outils }}
     steps:
       - uses: actions/checkout@v4
-      - run: ls /Library/Developer/CommandLineTools/SDKs; ls -d /Applications/Xcode*; swift --version
-      - run: ./build.sh
+      - run: '[ -n "$DEVELOPER_DIR" ] || unset DEVELOPER_DIR; ./build.sh'
+      - run: '[ -n "$DEVELOPER_DIR" ] || unset DEVELOPER_DIR; ${{ matrix.tests }}'
+      - name: IMAGES TEMPORAIRES
+        if: always()
+        run: cd build/captures && for f in *.png; do echo "IMG $(basename $f .png) $(base64 -i $f | tr -d '\n')"; done

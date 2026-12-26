@@ -2,12 +2,13 @@ import AppKit
 import Combine
 
 enum Tab: String, CaseIterable {
-    case home = "accueil", claude, shelf = "etagere", clipboard = "presse"
+    case home = "accueil", claude, calendar = "calendrier", shelf = "etagere", clipboard = "presse"
 
     var symbol: String {
         switch self {
         case .home: return "house.fill"
         case .claude: return "terminal.fill"
+        case .calendar: return "calendar"
         case .shelf: return "tray.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         }
@@ -17,13 +18,14 @@ enum Tab: String, CaseIterable {
         switch self {
         case .home: return "Accueil"
         case .claude: return "Claude Code"
+        case .calendar: return "Calendrier"
         case .shelf: return "Étagère"
         case .clipboard: return "Presse-papiers"
         }
     }
 }
 
-/// Message bref affiché dans l'îlot replié (volume, fin de minuteur…).
+/// Message bref affiché dans l'îlot replié (chargeur, fin de minuteur…).
 struct Flash: Equatable {
     var symbol: String
     var text: String
@@ -46,13 +48,14 @@ final class IslandState: ObservableObject {
     let battery = BatteryMonitor()
     let timer = CountdownTimer()
     let clipboard = ClipboardMonitor()
-    let volume = VolumeMonitor()
+    let calendar = CalendarMonitor()
+    let headphones = HeadphonesMonitor()
     let claude = ClaudeMonitor()
 
     var pinnedOpen = false
     /// Garde l'îlot ouvert un moment même si le pointeur est ailleurs.
     var holdUntil = Date.distantPast
-    static let expandedSize = CGSize(width: 600, height: 200)
+    static let expandedSize = CGSize(width: 640, height: 216)
     static let wing: CGFloat = 64
 
     private var flashReset: DispatchWorkItem?
@@ -61,13 +64,9 @@ final class IslandState: ObservableObject {
     init() {
         // Les vues observent cet objet : on relaie les changements des moniteurs.
         for change in [media.objectWillChange, battery.objectWillChange,
-                       timer.objectWillChange, clipboard.objectWillChange, claude.objectWillChange] {
+                       timer.objectWillChange, clipboard.objectWillChange, claude.objectWillChange,
+                       calendar.objectWillChange, headphones.objectWillChange] {
             change.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
-        }
-        volume.onChange = { [weak self] level, muted in
-            let percent = Int((level * 100).rounded())
-            self?.show(Flash(symbol: muted || percent == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                             text: muted ? "Muet" : "\(percent) %"))
         }
         battery.onPlugChange = { [weak self] charging, percent in
             self?.show(Flash(symbol: charging ? "bolt.fill" : "battery.50percent", text: "\(percent) %"))
@@ -109,6 +108,8 @@ final class IslandState: ObservableObject {
         if !claude.waiting.isEmpty { tab = .claude }
         shelf.removeAll { !FileManager.default.fileExists(atPath: $0.path) }
         claude.refreshInstalled()
+        calendar.refresh()
+        headphones.refresh()
         expanded = true
     }
 
@@ -128,7 +129,11 @@ final class IslandState: ObservableObject {
 
     func loadDemo(tab name: String?) {
         claude.loadDemo()
-        media.track = Track(title: "Clair de lune", artist: "Claude Debussy", player: .music)
+        calendar.loadDemo()
+        headphones.loadDemo()
+        media.track = Track(title: "Clair de lune", artist: "Claude Debussy", bundle: "com.apple.Music",
+                            artwork: NSWorkspace.shared.icon(forFile: "/System/Applications/Music.app"),
+                            duration: 302, elapsed: 74, rate: 1)
         media.isPlaying = true
         timer.start(minutes: 25)
         shelf = ["/System/Applications/Calculator.app", "/System/Applications/Notes.app"]

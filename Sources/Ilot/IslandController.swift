@@ -35,6 +35,7 @@ final class IslandController {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
 

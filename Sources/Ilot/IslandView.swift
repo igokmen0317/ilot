@@ -80,7 +80,12 @@ struct CollapsedView: View {
         } else if !state.claude.working.isEmpty {
             Image(systemName: "terminal.fill").foregroundStyle(.cyan)
         } else {
-            Image(systemName: "music.note").foregroundStyle(.pink)
+            if let artwork = state.media.track?.artwork {
+                Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
+                    .frame(width: 18, height: 18).clipShape(RoundedRectangle(cornerRadius: 4))
+            } else {
+                Image(systemName: "music.note").foregroundStyle(.pink)
+            }
         }
     }
 
@@ -116,6 +121,7 @@ struct ExpandedView: View {
                 switch state.tab {
                 case .home: HomeView(state: state)
                 case .claude: ClaudeView(state: state)
+                case .calendar: CalendarView(state: state)
                 case .shelf: ShelfView(state: state)
                 case .clipboard: ClipboardView(state: state)
                 }
@@ -132,7 +138,7 @@ struct ExpandedView: View {
                 Button { state.tab = tab } label: {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 34, height: 24)
+                        .frame(width: 32, height: 24)
                         .background(state.tab == tab ? Color.white.opacity(0.16) : .clear, in: Capsule())
                         .foregroundStyle(state.tab == tab ? .white : .gray)
                         .contentShape(Capsule())
@@ -142,6 +148,18 @@ struct ExpandedView: View {
                 .accessibilityLabel(tab.title)
             }
             Spacer()
+            if let device = state.headphones.device, let level = device.level {
+                HStack(spacing: 4) {
+                    Image(systemName: device.symbol)
+                    Text("\(level) %").monospacedDigit()
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(level <= 20 ? .red : .white)
+                .padding(.trailing, 8)
+                .help(device.detail)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(device.detail)
+            }
             if let percent = state.battery.percent {
                 HStack(spacing: 4) {
                     if state.battery.charging { Image(systemName: "bolt.fill") }
@@ -174,11 +192,21 @@ struct HomeView: View {
             }
             .padding(12)
         } else if let track = state.media.track {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                    Text(track.artist).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
+            VStack(alignment: .leading, spacing: 8) {
+                Button(action: state.media.reveal) {
+                    HStack(spacing: 12) {
+                        cover(track)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(track.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                            Text(track.artist).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(Soft("media-ouvrir"))
+                .help("Ouvrir l'app qui joue")
+                if track.duration > 0 { ProgressRow(media: state.media, track: track) }
                 HStack(spacing: 22) {
                     control("backward.fill", "Précédent", state.media.previous)
                     control(state.media.isPlaying ? "pause.fill" : "play.fill",
@@ -187,15 +215,29 @@ struct HomeView: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .padding(14)
+            .padding(12)
         } else if state.media.unknownPlayer != nil {
             VStack(spacing: 10) {
                 Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(.gray)
                 pill("Afficher le titre en cours", state.media.askCurrent)
             }
         } else {
-            Placeholder(symbol: "music.note", text: "Lance un titre dans Musique ou Spotify")
+            Placeholder(symbol: "music.note", text: "Lance une musique ou une vidéo")
         }
+    }
+
+    private func cover(_ track: Track) -> some View {
+        Group {
+            if let artwork = track.artwork {
+                Image(nsImage: artwork).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(.gray)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.08))
+            }
+        }
+        .frame(width: 48, height: 48)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
     }
 
     private func control(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -240,6 +282,94 @@ struct HomeView: View {
     }
 }
 
+/// Barre d'avancement. Ne se redessine qu'une fois par seconde, et seulement îlot ouvert.
+struct ProgressRow: View {
+    let media: MediaMonitor
+    let track: Track
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let position = track.position(at: context.date)
+            HStack(spacing: 8) {
+                Text(clock(position)).frame(width: 42, alignment: .leading)
+                GeometryReader { area in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.18))
+                        Capsule().fill(.white).frame(width: area.size.width * position / track.duration)
+                    }
+                    .frame(height: 4)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onEnded { media.seek(to: $0.location.x / area.size.width) })
+                }
+                .frame(height: 14)
+                Text("-" + clock(track.duration - position)).frame(width: 42, alignment: .trailing)
+            }
+            .font(.system(size: 10, weight: .medium).monospacedDigit())
+            .foregroundStyle(.gray)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Avancement")
+            .accessibilityValue("\(clock(position)) sur \(clock(track.duration))")
+        }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let all = Int(seconds)
+        return all >= 3600 ? String(format: "%d:%02d:%02d", all / 3600, all / 60 % 60, all % 60)
+                           : String(format: "%d:%02d", all / 60, all % 60)
+    }
+}
+
+struct CalendarView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        if state.calendar.access != .granted {
+            VStack(spacing: 10) {
+                Text(state.calendar.access == .denied
+                     ? "Autorise Îlot dans Réglages › Confidentialité › Calendriers"
+                     : "Voir tes événements du jour")
+                    .font(.system(size: 12))
+                Button(action: state.calendar.ask) {
+                    Text(state.calendar.access == .denied ? "Ouvrir les Réglages" : "Afficher mon calendrier")
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(.white.opacity(0.18), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(Soft("calendrier-acces"))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(Card())
+        } else if state.calendar.items.isEmpty {
+            Placeholder(symbol: "calendar", text: "Plus rien de prévu aujourd'hui").modifier(Card())
+        } else {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 6) { ForEach(state.calendar.items, content: row) }
+            }
+        }
+    }
+
+    private func row(_ item: CalendarMonitor.Item) -> some View {
+        Button(action: state.calendar.openApp) {
+            HStack(spacing: 10) {
+                Capsule().fill(Color(nsColor: item.color)).frame(width: 4, height: 16)
+                Text(item.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Spacer()
+                Text(item.allDay ? "Toute la journée" : "\(hour(item.start)) – \(hour(item.end))")
+                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(.gray)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .modifier(Card(radius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Soft("calendrier-\(item.id)"))
+        .help("Ouvrir Calendrier")
+    }
+
+    private func hour(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+}
+
 struct ClaudeView: View {
     @ObservedObject var state: IslandState
 
@@ -255,7 +385,10 @@ struct ClaudeView: View {
                         setup("App Claude", "Coche Îlot dans Réglages › Confidentialité › Accessibilité",
                               "Ouvrir", app.openSettings)
                     }
-                    ForEach(state.claude.sessions, content: row)
+                    ForEach(state.claude.requests, content: request)
+                    ForEach(state.claude.sessions.filter { session in
+                        !state.claude.requests.contains { $0.session == session.id }
+                    }, content: row)
                     if state.claude.sessions.isEmpty {
                         if !state.claude.installed {
                             setup("Claude Code", "Ajoute des hooks à ~/.claude/settings.json, original sauvegardé",
@@ -289,6 +422,37 @@ struct ClaudeView: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .modifier(Card(radius: 10))
+    }
+
+    private func request(_ request: ClaudeRequest) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.raised.fill").font(.system(size: 12)).foregroundStyle(.yellow)
+                Text(request.tool.isEmpty ? request.project : "\(request.project) · \(request.tool)")
+                    .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Spacer()
+                if request.answerable {
+                    choice("Refuser", .white.opacity(0.18), request, allow: false)
+                    choice("Autoriser", .green.opacity(0.55), request, allow: true)
+                }
+            }
+            Text(request.detail)
+                .font(.system(size: 11, design: request.tool.isEmpty ? .default : .monospaced))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .modifier(Card(radius: 12))
+    }
+
+    private func choice(_ title: String, _ color: Color, _ request: ClaudeRequest, allow: Bool) -> some View {
+        Button { state.claude.answer(request, allow: allow) } label: {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 76, height: 26)
+                .background(color, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(Soft("demande-\(request.id)-\(allow)"))
     }
 
     private func row(_ session: ClaudeSession) -> some View {
@@ -340,10 +504,30 @@ struct ShelfView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) { ForEach(state.shelf, id: \.self, content: item) }
                 }
-                Button("Tout retirer") { state.shelf.removeAll() }
-                    .buttonStyle(Soft("etagere-vider")).font(.system(size: 11)).foregroundStyle(.gray)
+                HStack {
+                    Button { airDrop(state.shelf) } label: {
+                        Label("AirDrop", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(.white.opacity(0.14), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(Soft("etagere-airdrop"))
+                    .help("Envoyer tous les fichiers de l'étagère")
+                    Spacer()
+                    Button("Tout retirer") { state.shelf.removeAll() }
+                        .buttonStyle(Soft("etagere-vider")).font(.system(size: 11)).foregroundStyle(.gray)
+                }
             }
         }
+    }
+
+    private func airDrop(_ urls: [URL]) {
+        let files = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard !files.isEmpty, let service = NSSharingService(named: .sendViaAirDrop) else { return }
+        // La fenêtre AirDrop appartient à Îlot : sans ceci, elle s'ouvrirait derrière les autres.
+        NSApp.activate(ignoringOtherApps: true)
+        service.perform(withItems: files)
     }
 
     private func item(_ url: URL) -> some View {
@@ -367,6 +551,7 @@ struct ShelfView: View {
         .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .contextMenu {
+            Button("Envoyer par AirDrop") { airDrop([url]) }
             Button("Ouvrir") { NSWorkspace.shared.open(url) }
             Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             Button("Retirer") { state.shelf.removeAll { $0 == url } }

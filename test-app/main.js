@@ -18,6 +18,11 @@ app.whenReady().then(() => {
     await wait(4); console.log("page: fin"); await js(`z.innerHTML=""`);
     await wait(6); console.log("page: début"); await js(on);
     await wait(5); console.log("page: autre conversation"); await js(`z.innerHTML="";history.pushState(0,"","/chat/b")`);
-    await wait(6); app.quit();
+    await wait(5); console.log("page: demande");
+    await js(`z.innerHTML='<div><p>Claude veut utiliser <b>Créer un événement</b> de Calendrier</p><div><button>Refuser</button><button>Toujours autoriser</button><button id=ok>Autoriser une fois ⏎</button></div></div>';
+      ok.onclick=()=>{z.innerHTML="";document.title="AUTORISÉ"}`);
+    for (let i = 0; i < 24 && w.getTitle() !== "AUTORISÉ"; i++) await wait(0.5);
+    console.log("page: " + w.getTitle());
+    await wait(3); app.quit();
   });
 });

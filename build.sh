@@ -9,6 +9,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/Ilot" "$APP/Contents/MacOS/Ilot"
 cp Info.plist "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources"
+# arm64e : l'architecture du perl de macOS, qui charge cette bibliothèque.
+clang -dynamiclib -fobjc-arc -fvisibility=hidden -framework Foundation -mmacosx-version-min=14.0 \
+    -arch arm64 -arch arm64e -arch x86_64 Pont/pont.m -o "$APP/Contents/Resources/pont.dylib"
+codesign --force --sign - "$APP/Contents/Resources/pont.dylib"
 codesign --force --sign - "$APP"
 echo "OK : $PWD/$APP"
 

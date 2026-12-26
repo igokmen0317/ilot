@@ -2,13 +2,26 @@ import AppKit
 import ApplicationServices
 
 /// Lit l'interface de l'app Claude par l'API d'accessibilité de macOS. À n'utiliser que depuis une seule file.
-/// Ne lit que l'adresse et le titre de la page, et les boutons : jamais le texte des messages.
+/// Lit l'adresse et le titre de la page, les boutons, et le texte d'une demande d'autorisation.
+/// Jamais les messages.
 final class ClaudeAppProbe {
     struct Page {
         var url: String
         var title: String
         var generating: Bool
+        var prompt: Prompt?
     }
+
+    /// Demande d'autorisation affichée dans la conversation.
+    struct Prompt: Equatable {
+        /// Vide si le texte n'a pas pu être isolé : il faut alors répondre dans Claude.
+        var text: String
+    }
+
+    /// Accord pour une seule fois : « Toujours autoriser » n'est jamais actionné par Îlot.
+    private static let allowLabels: Set<String> = ["allow", "allow once", "autoriser", "autoriser une fois",
+                                                   "permettre", "permettre une fois"]
+    private static let denyLabels: Set<String> = ["deny", "decline", "refuser", "don't allow", "ne pas autoriser"]
 
     /// Libellés exacts du bouton présent pendant que Claude écrit.
     private static let stopLabels: Set<String> = [
@@ -29,9 +42,64 @@ final class ClaudeAppProbe {
             return Page(url: (value(area, "AXURL") as? URL)?.absoluteString ?? "",
                         title: value(area, kAXTitleAttribute) as? String ?? "",
                         generating: Self.searches.contains { word in
-                            buttons(area, containing: word).contains { Self.stopLabels.contains($0.lowercased()) }
-                        })
+                            buttons(area, containing: word).contains { Self.stopLabels.contains($0.label.lowercased()) }
+                        },
+                        prompt: controls(area)?.prompt)
         }
+    }
+
+    /// Appuie sur le bouton, à condition que la demande affichée soit toujours celle que l'utilisateur a lue.
+    func answer(_ pid: pid_t, _ expected: Prompt, allow: Bool) -> Bool {
+        refresh(pid)
+        for area in areas {
+            guard let found = controls(area), found.prompt == expected, !expected.text.isEmpty else { continue }
+            return AXUIElementPerformAction(allow ? found.allow : found.deny, kAXPressAction as CFString) == .success
+        }
+        return false
+    }
+
+    private func controls(_ area: AXUIElement) -> (prompt: Prompt, allow: AXUIElement, deny: AXUIElement)? {
+        func last(_ words: [String], _ labels: Set<String>) -> AXUIElement? {
+            for word in words {
+                // Un raccourci clavier peut suivre le libellé : « Autoriser une fois ⏎ ».
+                let match = buttons(area, containing: word).last {
+                    let letters = $0.label.lowercased().replacingOccurrences(of: "’", with: "'")
+                        .filter { $0.isLetter || $0 == " " || $0 == "'" }
+                    return labels.contains(letters.trimmingCharacters(in: .whitespaces))
+                }
+                if let match { return match.element }
+            }
+            return nil
+        }
+        guard let allow = last(["allow", "autoriser", "permettre"], Self.allowLabels),
+              let deny = last(["deny", "decline", "refuser", "don", "ne pas"], Self.denyLabels) else { return nil }
+
+        // Remonte jusqu'au plus petit bloc qui contient les deux boutons et du texte.
+        var block = allow
+        for _ in 0..<10 {
+            guard let parent = value(block, kAXParentAttribute) else { break }
+            block = parent as! AXUIElement
+            guard let content = read(block) else { break }
+            if content.elements.contains(where: { CFEqual($0, deny) }), !content.text.isEmpty {
+                return (Prompt(text: content.text), allow, deny)
+            }
+        }
+        return (Prompt(text: ""), allow, deny)
+    }
+
+    /// Texte et éléments d'un bloc ; nil s'il est trop grand pour être une simple demande.
+    private func read(_ block: AXUIElement) -> (text: String, elements: [AXUIElement])? {
+        var stack = [block], elements: [AXUIElement] = [], words: [String] = []
+        while let element = stack.popLast() {
+            elements.append(element)
+            guard elements.count < 250 else { return nil }
+            let role = value(element, kAXRoleAttribute) as? String
+            if role == kAXStaticTextRole, let text = value(element, kAXValueAttribute) as? String { words.append(text) }
+            if role != kAXButtonRole {
+                stack += (value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).reversed()
+            }
+        }
+        return (words.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines), elements)
     }
 
     func release() {
@@ -47,8 +115,8 @@ final class ClaudeAppProbe {
         for area in areas {
             let url = value(area, "AXURL") as? URL
             lines.append("- \(url?.host ?? "?")/\(url?.pathComponents.dropFirst().first ?? "")")
-            for word in Self.searches + ["stopp", "annuler", "cancel"] {
-                lines += buttons(area, containing: word).map { "    « \($0.prefix(60)) »" }
+            for word in Self.searches + ["stopp", "annuler", "cancel", "allow", "autoriser", "permettre", "deny", "decline", "refuser"] {
+                lines += buttons(area, containing: word).map { "    « \($0.label.prefix(60)) »" }
             }
         }
         return lines.joined(separator: "\n")
@@ -89,7 +157,7 @@ final class ClaudeAppProbe {
     }
 
     /// La recherche est faite par l'app elle-même : bien plus léger que de parcourir toute la conversation.
-    private func buttons(_ area: AXUIElement, containing text: String) -> [String] {
+    private func buttons(_ area: AXUIElement, containing text: String) -> [(element: AXUIElement, label: String)] {
         let query: [String: Any] = ["AXSearchKey": "AXButtonSearchKey", "AXSearchText": text,
                                     "AXDirection": "AXDirectionNext", "AXResultsLimit": 30]
         var result: CFTypeRef?
@@ -98,7 +166,7 @@ final class ClaudeAppProbe {
         else { return [] }
         return (result as? [AXUIElement] ?? []).compactMap { button in
             [kAXDescriptionAttribute, kAXTitleAttribute]
-                .compactMap { value(button, $0) as? String }.first { !$0.isEmpty }
+                .compactMap { value(button, $0) as? String }.first { !$0.isEmpty }.map { (button, $0) }
         }
     }
 
@@ -113,7 +181,10 @@ final class ClaudeAppProbe {
 final class ClaudeAppMonitor: ObservableObject {
     @Published private(set) var enabled = UserDefaults.standard.bool(forKey: "appClaude")
     @Published private(set) var trusted = AXIsProcessTrusted()
+    static let sessionID = "app-claude"
     private(set) var session: ClaudeSession?
+    private(set) var request: ClaudeRequest?
+    private var prompt: ClaudeAppProbe.Prompt?
 
     // La variable d'environnement sert aux tests, avec une fausse app.
     private let bundle = ProcessInfo.processInfo.environment["ILOT_APP_CLAUDE"] ?? "com.anthropic.claudefordesktop"
@@ -165,6 +236,17 @@ final class ClaudeAppMonitor: ObservableObject {
         }
     }
 
+    func answer(allow: Bool) {
+        guard let prompt, let pid = application?.processIdentifier else { return }
+        request = nil
+        queue.async { [probe, verbose, weak self] in
+            let done = probe.answer(pid, prompt, allow: allow)
+            if verbose { print("app-claude: réponse \(allow ? "oui" : "non") \(done ? "transmise" : "impossible")") }
+            // Relit la page : si le bouton n'a pas répondu, la demande réapparaît.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.prompt = nil } }
+        }
+    }
+
     private var application: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first
     }
@@ -193,7 +275,23 @@ final class ClaudeAppMonitor: ObservableObject {
     private func read(_ pages: [ClaudeAppProbe.Page]) {
         busy = false
         guard enabled else { return }
-        if let page = pages.first(where: \.generating) {
+        let asking = pages.first { $0.prompt != nil }
+        if asking?.prompt != prompt {
+            prompt = asking?.prompt
+            request = prompt.map {
+                ClaudeRequest(id: UUID().uuidString, session: Self.sessionID, project: "App Claude", tool: "",
+                              detail: $0.text.isEmpty ? "Ouvre Claude pour voir la demande." : $0.text,
+                              created: Date(), answerable: !$0.text.isEmpty)
+            }
+        }
+        if let page = asking {
+            missed = 0
+            workingURL = page.url
+            update(.waiting, title: page.title)
+        } else if session?.status == .waiting, !pages.contains(where: \.generating) {
+            missed += 1
+            if missed >= 2 { update(nil) }
+        } else if let page = pages.first(where: \.generating) {
             missed = 0
             workingURL = page.url
             update(.working, title: page.title)
@@ -213,6 +311,8 @@ final class ClaudeAppMonitor: ObservableObject {
 
     private func update(_ status: ClaudeSession.Status?, title: String = "") {
         guard let status else {
+            prompt = nil
+            request = nil
             if session != nil, verbose { print("app-claude: aucune") }
             session = nil
             return
@@ -225,7 +325,7 @@ final class ClaudeAppMonitor: ObservableObject {
         let same = session?.status == status
         let now = Date()
         if !same, verbose { print("app-claude: \(status.rawValue) \(name)") }
-        session = ClaudeSession(id: "app-claude", project: name, status: status,
+        session = ClaudeSession(id: Self.sessionID, project: name, status: status,
                                 since: same ? session?.since ?? now : now,
                                 updated: same ? session?.updated ?? now : now, hostApp: bundle)
     }

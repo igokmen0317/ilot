@@ -1,6 +1,4 @@
 import AppKit
-import AudioToolbox
-import CoreAudio
 import IOKit.ps
 
 // MARK: - Musique
@@ -13,17 +11,32 @@ enum Player: String {
 struct Track: Equatable {
     var title: String
     var artist: String
-    var player: Player
+    var bundle: String
+    var artwork: NSImage?
+    /// 0 : durée inconnue, ou direct.
+    var duration: Double = 0
+    var elapsed: Double = 0
+    var rate: Double = 0
+    var stamp = Date()
+
+    func position(at date: Date) -> Double {
+        min(max(0, elapsed + date.timeIntervalSince(stamp) * rate), duration)
+    }
 }
 
-/// Musique et Spotify annoncent chaque changement de piste par une notification
-/// système, lisible sans autorisation. Seules les commandes passent par AppleScript.
+/// Lecture en cours. Source principale : NowPlayingBridge, pour toutes les apps et les navigateurs.
+/// Secours : les annonces de Musique et de Spotify, avec AppleScript pour les commandes.
 @MainActor
 final class MediaMonitor: NSObject, ObservableObject {
     @Published var track: Track?
     @Published var isPlaying = false
     /// macOS a refusé à Îlot le contrôle du lecteur.
     @Published var denied = false
+
+    private let bridge = NowPlayingBridge()
+    private var bridged = false
+    private var artwork: (id: Int, image: NSImage?) = (0, nil)
+    private let verbose = CommandLine.arguments.contains("--journal")
 
     override init() {
         super.init()
@@ -41,10 +54,42 @@ final class MediaMonitor: NSObject, ObservableObject {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             let id = app?.bundleIdentifier
             MainActor.assumeIsolated {
-                guard let self, let id, id == self.track?.player.rawValue else { return }
+                guard let self, let id, id == self.track?.bundle else { return }
                 self.track = nil
                 self.isPlaying = false
             }
+        }
+        bridge.onLine = { [weak self] in self?.receive($0) }
+        bridge.onEnd = { [weak self] in
+            guard let self, self.bridged else { return }
+            self.bridged = false
+            self.track = nil
+            self.isPlaying = false
+        }
+        if !CommandLine.arguments.contains("--demo") { bridge.start() }
+    }
+
+    private func receive(_ line: NowPlayingBridge.Line) {
+        if let art = line.art { artwork = (line.artId, NSImage(data: art)) }
+        guard !line.title.isEmpty else {
+            // Rien en cours, ou accès refusé : dans le doute, le secours garde la main.
+            if bridged {
+                track = nil
+                isPlaying = false
+            }
+            return
+        }
+        bridged = true
+        denied = false
+        let new = Track(title: line.title, artist: line.artist, bundle: line.bundle,
+                        artwork: line.artId != 0 && line.artId == artwork.id ? artwork.image : nil,
+                        duration: line.duration, elapsed: line.elapsed, rate: line.rate,
+                        stamp: Date(timeIntervalSince1970: line.stamp))
+        if new != track { track = new }
+        if isPlaying != (line.rate > 0) { isPlaying = line.rate > 0 }
+        if verbose {
+            print("media: \(line.rate > 0 ? "lecture" : "pause") | \(line.title) | \(line.artist) | \(line.bundle)",
+                  "| pochette \(new.artwork != nil) | durée \(Int(line.duration))")
         }
     }
 
@@ -52,39 +97,50 @@ final class MediaMonitor: NSObject, ObservableObject {
     @objc private func spotifyChanged(_ note: Notification) { read(note, .spotify) }
 
     private func read(_ note: Notification, _ player: Player) {
-        update(player, status: note.userInfo?["Player State"] as? String,
-               title: note.userInfo?["Name"] as? String, artist: note.userInfo?["Artist"] as? String)
-    }
-
-    private func update(_ player: Player, status: String?, title: String?, artist: String?) {
+        guard !bridged else { return }
+        let status = note.userInfo?["Player State"] as? String
         let playing = status == "Playing"
         // Une pause dans un lecteur ne doit pas masquer l'autre s'il joue.
-        if !playing, isPlaying, track?.player != player { return }
+        if !playing, isPlaying, track?.bundle != player.rawValue { return }
         isPlaying = playing
         if status == "Stopped" {
             track = nil
-        } else if let title {
-            track = Track(title: title, artist: artist ?? "", player: player)
+        } else if let title = note.userInfo?["Name"] as? String {
+            track = Track(title: title, artist: note.userInfo?["Artist"] as? String ?? "", bundle: player.rawValue)
         }
     }
 
-    func playPause() { send("playpause") }
-    func next() { send("next track") }
-    func previous() { send("previous track") }
+    func playPause() { send("toggle", script: "playpause") }
+    func next() { send("next", script: "next track") }
+    func previous() { send("previous", script: "previous track") }
+
+    func seek(to fraction: Double) {
+        guard bridged, let track, track.duration > 0 else { return }
+        bridge.send("seek \(track.duration * min(max(fraction, 0), 1))")
+    }
+
+    /// Revient à l'app ou au navigateur qui joue.
+    func reveal() {
+        guard let id = track?.bundle,
+              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+    }
 
     private func isRunning(_ player: Player) -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: player.rawValue).isEmpty
     }
 
     /// Lecteur ouvert avant Îlot, dont on ne connaît pas encore le titre.
-    var unknownPlayer: Player? { track == nil ? [.music, .spotify].first(where: isRunning) : nil }
+    var unknownPlayer: Player? {
+        track == nil && !bridged ? [.music, .spotify].first(where: isRunning) : nil
+    }
 
     /// Demande le titre en cours. Appelé sur un clic, car macOS peut demander une autorisation.
     func askCurrent() {
         for player in [Player.music, .spotify] where isRunning(player) {
             guard let answer = run("return {player state as text, name of current track, artist of current track}", player),
                   let title = answer.atIndex(2)?.stringValue else { continue }
-            track = Track(title: title, artist: answer.atIndex(3)?.stringValue ?? "", player: player)
+            track = Track(title: title, artist: answer.atIndex(3)?.stringValue ?? "", bundle: player.rawValue)
             isPlaying = answer.atIndex(1)?.stringValue == "playing"
             if isPlaying { return }
         }
@@ -105,9 +161,10 @@ final class MediaMonitor: NSObject, ObservableObject {
         }
     }
 
-    private func send(_ command: String) {
-        guard let player = track?.player, isRunning(player) else { return }
-        _ = run(command, player)
+    private func send(_ order: String, script: String) {
+        if bridged { return bridge.send(order) }
+        guard let player = track.flatMap({ Player(rawValue: $0.bundle) }), isRunning(player) else { return }
+        _ = run(script, player)
     }
 }
 
@@ -247,67 +304,5 @@ final class ClipboardMonitor: ObservableObject {
         items.removeAll { $0 == text }
         items.insert(text, at: 0)
         if items.count > 20 { items.removeLast(items.count - 20) }
-    }
-}
-
-// MARK: - Volume
-
-@MainActor
-final class VolumeMonitor {
-    var onChange: ((Float, Bool) -> Void)?
-    private var device = AudioObjectID(kAudioObjectUnknown)
-    private var last: (level: Float, muted: Bool)?
-    private var volumeAddress = VolumeMonitor.address(
-        kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput)
-    private var muteAddress = VolumeMonitor.address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
-    private var defaultAddress = VolumeMonitor.address(
-        kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal)
-
-    private lazy var changed: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-        MainActor.assumeIsolated { self?.report() }
-    }
-
-    init() {
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, .main) {
-            [weak self] _, _ in MainActor.assumeIsolated { self?.attach() }
-        }
-        attach()
-    }
-
-    private static func address(_ selector: AudioObjectPropertySelector,
-                                _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
-        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
-    }
-
-    /// Suit la sortie audio par défaut (casque, enceintes…).
-    private func attach() {
-        if device != kAudioObjectUnknown {
-            AudioObjectRemovePropertyListenerBlock(device, &volumeAddress, .main, changed)
-            AudioObjectRemovePropertyListenerBlock(device, &muteAddress, .main, changed)
-        }
-        device = AudioObjectID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defaultAddress, 0, nil, &size, &device)
-        guard device != kAudioObjectUnknown else { return }
-        AudioObjectAddPropertyListenerBlock(device, &volumeAddress, .main, changed)
-        AudioObjectAddPropertyListenerBlock(device, &muteAddress, .main, changed)
-        last = read()
-    }
-
-    private func read() -> (level: Float, muted: Bool)? {
-        var level: Float32 = 0
-        var size = UInt32(MemoryLayout<Float32>.size)
-        guard AudioObjectGetPropertyData(device, &volumeAddress, 0, nil, &size, &level) == noErr else { return nil }
-        var mute: UInt32 = 0
-        size = UInt32(MemoryLayout<UInt32>.size)
-        AudioObjectGetPropertyData(device, &muteAddress, 0, nil, &size, &mute)
-        return (level, mute != 0)
-    }
-
-    private func report() {
-        guard let now = read() else { return }
-        if let last, last == now { return }
-        last = now
-        onChange?(now.level, now.muted)
     }
 }

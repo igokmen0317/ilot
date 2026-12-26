@@ -41,6 +41,34 @@ envoie PreToolUse ',"tool_name":"Read","agent_id":"a1"'; etat "sous-agent ignor�
 verifie "projet" "$(jq -r .project "$ETAT")" projet
 verifie "processus vivant" "$(kill -0 "$(jq -r .pid "$ETAT")" && echo oui)" oui
 verifie "aucun contenu enregistré" "$(grep -c SECRET "$ETAT" || true)" 0
+
+# Répondre depuis l'îlot. Un processus quelconque joue le rôle de l'app.
+DOSSIER="$HOME/Library/Application Support/Ilot/claude"
+echo -n $$ > "$DOSSIER/app.pid"
+demande() { # commande, réponse
+    printf '{"session_id":"s1","cwd":"/x/projet","tool_name":"%s","tool_input":{"command":"ls -la"},"hook_event_name":"PermissionRequest"}' "$1" \
+        | sh -c "$(jq -r '.hooks.PermissionRequest[0].hooks[0].command' "$CONF")" > "$HOME/sortie" &
+    HOOK=$!
+    for _ in {1..20}; do D=$(ls "$DOSSIER/demandes" 2>/dev/null | grep json || true); [[ -n "$D" ]] && break; sleep 0.1; done
+}
+verifie "délai pour répondre" "$(jq '.hooks.PermissionRequest[0].hooks[0].timeout' "$CONF")" 600
+demande Bash
+verifie "commande montrée en entier" "$(jq -r .detail "$DOSSIER/demandes/$D")" "ls -la"
+printf oui > "$DOSSIER/demandes/${D%.json}.reponse"; wait $HOOK
+verifie "autoriser" "$(jq -r .hookSpecificOutput.decision.behavior "$HOME/sortie")" allow
+etat "après l'accord" working
+demande Bash; printf non > "$DOSSIER/demandes/${D%.json}.reponse"; wait $HOOK
+verifie "refuser" "$(jq -r .hookSpecificOutput.decision.behavior "$HOME/sortie")" deny
+demande Bash; envoie PostToolUse; wait $HOOK
+verifie "répondu dans le terminal : silence" "$(cat "$HOME/sortie")" ""
+demande AskUserQuestion; wait $HOOK
+verifie "question : laissée au terminal" "$(cat "$HOME/sortie")$D" ""
+verifie "demandes effacées" "$(ls "$DOSSIER/demandes" | wc -l | tr -d ' ')" 0
+# Hooks d'une ancienne version : délai trop court.
+jq '.hooks.PermissionRequest[0].hooks[0].timeout = 5' "$CONF" > "$CONF.n" && mv "$CONF.n" "$CONF"
+"$BIN" --demo & APP=$!; sleep 2; kill $APP; wait $APP 2>/dev/null || true
+verifie "anciens hooks mis à jour" "$(jq '.hooks.PermissionRequest[0].hooks[0].timeout' "$CONF")" 600
+
 envoie SessionEnd; verifie "fermeture" "$([[ -e "$ETAT" ]] && echo reste || echo parti)" parti
 echo 'pas du json' | sh -c "$CMD"
 
