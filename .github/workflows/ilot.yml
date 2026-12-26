@@ -7,21 +7,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-15, tests: ./test-claude.sh && ./test-interface.sh }
-          - { os: macos-15, tests: ./test-app.sh }
-          - { os: macos-15, tests: ./test-lecture.sh }
-          # Outils en ligne de commande seuls, comme chez une personne sans Xcode, avec le SDK le plus récent.
-          - { os: macos-26, tests: ./test-lecture.sh, outils: /Library/Developer/CommandLineTools }
-    name: ${{ matrix.tests }} (${{ matrix.os }})
+        os: [macos-15, macos-26]
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    env:
-      DEVELOPER_DIR: ${{ matrix.outils }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: '[ -n "$DEVELOPER_DIR" ] || unset DEVELOPER_DIR; ./build.sh'
-      - run: '[ -n "$DEVELOPER_DIR" ] || unset DEVELOPER_DIR; ${{ matrix.tests }}'
+      # Outils en ligne de commande seuls, comme chez une personne sans Xcode.
+      - if: matrix.os == 'macos-26'
+        run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
+      - run: ./build.sh
+      - run: ./test-claude.sh
+      - run: ./test-lecture.sh
+        if: success() || failure()
+      - run: ./test-app.sh
+        if: success() || failure()
+      - run: ./test-interface.sh
+        if: success() || failure()
       - name: IMAGES TEMPORAIRES
         if: always()
         run: cd build/captures && for f in *.png; do echo "IMG $(basename $f .png) $(base64 -i $f | tr -d '\n')"; done
