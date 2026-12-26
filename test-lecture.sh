@@ -21,7 +21,7 @@ open("page/pochette.png", "wb").write(b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", struc
                                       + bloc(b"IDAT", zlib.compress(image)) + bloc(b"IEND", b""))
 P
 cat > page/index.html <<'H'
-<title>Vidéo</title><audio id=a src=son.wav autoplay></audio><script>
+<meta charset="utf-8"><title>Vidéo</title><audio id=a src=son.wav autoplay></audio><script>
 navigator.mediaSession.metadata = new MediaMetadata({title: "Ma vidéo", artist: "Ma chaîne",
   artwork: [{src: "pochette.png", sizes: "256x256", type: "image/png"}]});
 </script>
