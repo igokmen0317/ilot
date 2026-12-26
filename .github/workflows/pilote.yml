@@ -1,0 +1,21 @@
+name: Pilote
+on:
+  push:
+    paths: ["pilote/**", ".github/workflows/pilote.yml"]
+permissions:
+  contents: read
+jobs:
+  etape0:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Version figée : les hooks changent d'une version à l'autre.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      # Le Python d'Apple, celui que le kit utilise sur un Mac.
+      - run: /usr/bin/python3 -I pilote/etape0/test-terminal.py captures
+      - run: cat captures/parcours/terminal/000-SessionStart.json captures/parcours/terminal/005-PermissionRequest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-macos
+          path: captures
