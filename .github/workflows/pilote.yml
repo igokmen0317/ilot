@@ -14,8 +14,5 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.358
       # Le Python d'Apple, celui que le kit utilise sur un Mac.
       - run: /usr/bin/python3 -I pilote/etape0/test-terminal.py captures
-      - run: cat captures/parcours/terminal/000-SessionStart.json captures/parcours/terminal/005-PermissionRequest.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: captures-macos
-          path: captures
+      # Une ligne par capture, pour les relire sans télécharger de fichier joint.
+      - run: cd captures && find . -name '*.json' | sort | while read -r f; do echo "CAPTURE $f $(jq -c . "$f")"; done
