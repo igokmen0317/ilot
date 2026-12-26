@@ -1,0 +1,51 @@
+{
+ "evenement": "SessionStart",
+ "debut": 1798310161.960064,
+ "fin": 1798310162.268619,
+ "issue": "rendu tout de suite",
+ "pid": 1278,
+ "recu": {
+  "session_id": "78514f91-2aaa-4efa-9b3b-ff15cfd78868",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/78514f91-2aaa-4efa-9b3b-ff15cfd78868.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-opus-5-6"
+ },
+ "parents": [
+  {
+   "pid": 1229,
+   "commande": "claude"
+  },
+  {
+   "pid": 1164,
+   "commande": "/Applications/Xcode_16.4.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"
+  },
+  {
+   "pid": 1163,
+   "commande": "/bin/bash"
+  },
+  {
+   "pid": 991,
+   "commande": "/Users/runner/actions-runner/cached/bin/Runner.Worker"
+  },
+  {
+   "pid": 985,
+   "commande": "/Users/runner/actions-runner/cached/bin/Runner.Listener"
+  },
+  {
+   "pid": 976,
+   "commande": "/opt/hca/hosted-compute-agent"
+  },
+  {
+   "pid": 965,
+   "commande": "/bin/bash"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

@@ -64,4 +64,4 @@ Le script crée `~/pilote-etape0` et affiche quoi faire dans les trois apps. Les
 
 `bilan` résume chaque source. `exporter` copie les JSON dans `pilote/etape0/captures`, avec ton nom d'utilisateur et tes chemins remplacés. Ce dépôt est public : relis-les avant de les publier.
 
-Test automatique du terminal, sans compte : `pilote/etape0/test-terminal.py`. JSON déjà enregistrés pour les tests de l'étape 1 : `pilote/etape0/captures/terminal-linux`.
+Test automatique du terminal, sans compte : `pilote/etape0/test-terminal.py`. JSON déjà enregistrés pour les tests de l'étape 1 : `terminal-macos` et `terminal-linux`, dans `pilote/etape0/captures`.

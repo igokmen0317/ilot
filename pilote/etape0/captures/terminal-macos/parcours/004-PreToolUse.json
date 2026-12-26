@@ -1,0 +1,64 @@
+{
+ "evenement": "PreToolUse",
+ "debut": 1798310167.787918,
+ "fin": 1798310167.825881,
+ "issue": "rendu tout de suite",
+ "pid": 1538,
+ "recu": {
+  "session_id": "6208597c-20e9-4b67-a9a2-7d566403caf8",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/6208597c-20e9-4b67-a9a2-7d566403caf8.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "prompt_id": "fe7af8df-482c-4d35-bbec-f75c6a60c2da",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch a-repondre.txt",
+   "description": "Créer un fichier vide"
+  },
+  "tool_use_id": "toolu_test0100"
+ },
+ "parents": [
+  {
+   "pid": 1226,
+   "commande": "claude"
+  },
+  {
+   "pid": 1164,
+   "commande": "/Applications/Xcode_16.4.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"
+  },
+  {
+   "pid": 1163,
+   "commande": "/bin/bash"
+  },
+  {
+   "pid": 991,
+   "commande": "/Users/runner/actions-runner/cached/bin/Runner.Worker"
+  },
+  {
+   "pid": 985,
+   "commande": "/Users/runner/actions-runner/cached/bin/Runner.Listener"
+  },
+  {
+   "pid": 976,
+   "commande": "/opt/hca/hosted-compute-agent"
+  },
+  {
+   "pid": 965,
+   "commande": "/bin/bash"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}
