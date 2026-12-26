@@ -31,7 +31,7 @@ Pour quitter Îlot ou le lancer à l'ouverture de session : icône dans la barre
 
 - **Survoler l'encoche** l'ouvre ; éloigner le pointeur la referme.
 - **Musique et vidéos** : titre, pochette, avancement et commandes pour Musique, Spotify, et YouTube ou toute autre vidéo dans Chrome ou Safari. Cliquer sur le titre ramène à l'app.
-- **Calendrier** : ce qui reste de la journée, après autorisation.
+- **Calendrier** : ce qui reste de la journée, après autorisation. Pour Google Agenda : Réglages Système › Comptes Internet › ajouter le compte Google et activer « Calendriers ».
 - **AirPods** : batterie de l'écouteur le plus bas à côté de celle du Mac ; laisser le pointeur dessus pour le détail et le boîtier.
 - **Minuteur** : 5, 15 ou 25 minutes, visible dans l'îlot replié.
 - **Claude Code** : onglet terminal, puis « Activer ». Îlot montre les sessions qui travaillent, attendent une réponse ou ont fini ; un clic ramène au terminal. Quand Claude demande une autorisation, la commande s'affiche en entier avec « Autoriser » et « Refuser » ; on peut toujours répondre dans le terminal, la première réponse compte. Seules les sessions lancées sur ce Mac sont suivies, et une session déjà ouverte doit parfois être relancée.

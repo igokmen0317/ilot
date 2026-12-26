@@ -1,0 +1,49 @@
+{
+ "evenement": "Interrupt",
+ "debut": 1798309260.158378,
+ "fin": 1798309260.1859965,
+ "issue": "rendu tout de suite",
+ "pid": 15185,
+ "recu": {
+  "session_id": "7cc08e2d-9682-425c-b869-2a5a00950716",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/7cc08e2d-9682-425c-b869-2a5a00950716.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "prompt_id": "6be114b4-484e-4456-93df-0f807db8a951",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "Interrupt",
+  "source": "user",
+  "reason": "permission_denied",
+  "via": "terminal"
+ },
+ "parents": [
+  {
+   "pid": 14743,
+   "commande": "claude"
+  },
+  {
+   "pid": 14717,
+   "commande": "python3"
+  },
+  {
+   "pid": 14674,
+   "commande": "bash"
+  },
+  {
+   "pid": 369,
+   "commande": "claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

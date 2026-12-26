@@ -1,0 +1,65 @@
+{
+ "evenement": "PermissionRequest",
+ "debut": 1798309258.665571,
+ "fin": 1798309267.712644,
+ "issue": "délai écoulé, aucune décision",
+ "pid": 15168,
+ "recu": {
+  "session_id": "6ff4b624-60b6-448b-a2df-6f05d7581d8e",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/6ff4b624-60b6-448b-a2df-6f05d7581d8e.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "prompt_id": "e62746d4-5ddb-4d7b-a8b4-0167c8c56a6d",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch a-repondre.txt",
+   "description": "Créer un fichier vide"
+  },
+  "permission_suggestions": [
+   {
+    "type": "addDirectories",
+    "directories": [
+     "/Users/moi/projet-test"
+    ],
+    "destination": "session"
+   },
+   {
+    "type": "setMode",
+    "mode": "acceptEdits",
+    "destination": "session"
+   }
+  ]
+ },
+ "parents": [
+  {
+   "pid": 14749,
+   "commande": "claude"
+  },
+  {
+   "pid": 14717,
+   "commande": "python3"
+  },
+  {
+   "pid": 14674,
+   "commande": "bash"
+  },
+  {
+   "pid": 369,
+   "commande": "claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

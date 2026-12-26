@@ -1,0 +1,39 @@
+{
+ "evenement": "SessionStart",
+ "debut": 1798309255.2322788,
+ "fin": 1798309255.3149664,
+ "issue": "rendu tout de suite",
+ "pid": 14808,
+ "recu": {
+  "session_id": "7cc08e2d-9682-425c-b869-2a5a00950716",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/7cc08e2d-9682-425c-b869-2a5a00950716.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-opus-5-6"
+ },
+ "parents": [
+  {
+   "pid": 14743,
+   "commande": "claude"
+  },
+  {
+   "pid": 14717,
+   "commande": "python3"
+  },
+  {
+   "pid": 14674,
+   "commande": "bash"
+  },
+  {
+   "pid": 369,
+   "commande": "claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

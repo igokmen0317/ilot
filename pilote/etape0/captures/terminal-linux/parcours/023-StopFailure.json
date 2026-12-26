@@ -1,0 +1,47 @@
+{
+ "evenement": "StopFailure",
+ "debut": 1798309280.808856,
+ "fin": 1798309280.831452,
+ "issue": "rendu tout de suite",
+ "pid": 15318,
+ "recu": {
+  "session_id": "6ff4b624-60b6-448b-a2df-6f05d7581d8e",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/6ff4b624-60b6-448b-a2df-6f05d7581d8e.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "prompt_id": "0c4659ed-d23f-4f72-b034-91ba420b35ef",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "StopFailure",
+  "error": "unknown",
+  "last_assistant_message": "API Error: 400 panne simulée"
+ },
+ "parents": [
+  {
+   "pid": 14749,
+   "commande": "claude"
+  },
+  {
+   "pid": 14717,
+   "commande": "python3"
+  },
+  {
+   "pid": 14674,
+   "commande": "bash"
+  },
+  {
+   "pid": 369,
+   "commande": "claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

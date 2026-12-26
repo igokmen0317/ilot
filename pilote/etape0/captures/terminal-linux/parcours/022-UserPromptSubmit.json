@@ -1,0 +1,40 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798309280.5820868,
+ "fin": 1798309280.6066015,
+ "issue": "rendu tout de suite",
+ "pid": 15313,
+ "recu": {
+  "session_id": "6ff4b624-60b6-448b-a2df-6f05d7581d8e",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/6ff4b624-60b6-448b-a2df-6f05d7581d8e.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "prompt_id": "0c4659ed-d23f-4f72-b034-91ba420b35ef",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "PANNE"
+ },
+ "parents": [
+  {
+   "pid": 14749,
+   "commande": "claude"
+  },
+  {
+   "pid": 14717,
+   "commande": "python3"
+  },
+  {
+   "pid": 14674,
+   "commande": "bash"
+  },
+  {
+   "pid": 369,
+   "commande": "claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "cli",
+  "CLAUDECODE": "1",
+  "TERM": "xterm-256color",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}
