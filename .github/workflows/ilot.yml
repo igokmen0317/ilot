@@ -24,6 +24,3 @@ jobs:
         if: success() || failure()
       - run: ./test-interface.sh
         if: success() || failure()
-      - name: IMAGES TEMPORAIRES
-        if: always()
-        run: cd build/captures && for f in *.png; do echo "IMG $(basename $f .png) $(base64 -i $f | tr -d '\n')"; done

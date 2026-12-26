@@ -284,9 +284,14 @@ final class ClipboardMonitor: ObservableObject {
 
     private func poll() {
         let board = NSPasteboard.general
-        guard board.changeCount != lastChange else { return }
-        lastChange = board.changeCount
-        guard enabled, ignored.isDisjoint(with: (board.types ?? []).map(\.rawValue)),
+        let count = board.changeCount
+        guard count != lastChange else { return }
+        // Une copie se fait en deux temps, vider puis remplir, et seul le premier change le compteur.
+        // Encore vide : on repasse au prochain tour, sinon ce texte serait perdu.
+        let types = board.types ?? []
+        guard !types.isEmpty else { return }
+        lastChange = count
+        guard enabled, ignored.isDisjoint(with: types.map(\.rawValue)),
               let text = board.string(forType: .string), text.utf8.count < 1_000_000,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return }

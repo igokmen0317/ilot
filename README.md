@@ -2,7 +2,7 @@
 
 Une « Dynamic Island » pour Mac, avec ou sans encoche. App native Swift/SwiftUI, sans dépendance, macOS 14 ou plus récent.
 
-![Îlot ouvert : accueil, Claude Code, étagère et presse-papiers](docs/apercu.png)
+![Îlot ouvert : lecture en cours, Claude Code, calendrier et étagère](docs/apercu.png)
 
 ## Installer
 
