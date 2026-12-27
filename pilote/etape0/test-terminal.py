@@ -164,9 +164,6 @@ def claude_tue(s):
 
 
 RACINE = os.path.realpath(tempfile.mkdtemp(prefix="pilote-"))
-version = subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()
-print("%s sur %s" % (version, os.uname().sysname))
-
 
 def lance(cas, port, silence, reponse):
     s = Session(cas.__name__, port, silence, reponse)
@@ -178,17 +175,20 @@ def lance(cas, port, silence, reponse):
         s.ferme()
 
 
-fils = [threading.Thread(target=lance, args=a) for a in
-        [(parcours, 18201, 9, 3), (accepte_la_bas, 18202, 25, 3), (refuse_la_bas, 18203, 25, 3),
-         (trop_tard, 18204, 25, 6), (claude_tue, 18205, 25, 3)]]
-for f in fils:
-    f.start()
-for f in fils:
-    f.join()
-if len(sys.argv) > 1 and not echecs:
-    for nom in ("parcours", "refuse_la_bas"):
-        subprocess.run([sys.executable, os.path.join(ICI, "etape0.py"), "exporter",
-                        os.path.join(RACINE, nom, "projet"), os.path.join(os.path.abspath(sys.argv[1]), nom)],
-                       check=True, env=dict(os.environ, HOME=os.path.join(RACINE, nom, "maison")))
-shutil.rmtree(RACINE, ignore_errors=True)
-sys.exit("%d échec(s)" % len(echecs) if echecs else 0)
+if __name__ == "__main__":
+    version = subprocess.run(["claude", "--version"], capture_output=True, text=True).stdout.strip()
+    print("%s sur %s" % (version, os.uname().sysname))
+    fils = [threading.Thread(target=lance, args=a) for a in
+            [(parcours, 18201, 9, 3), (accepte_la_bas, 18202, 25, 3), (refuse_la_bas, 18203, 25, 3),
+             (trop_tard, 18204, 25, 6), (claude_tue, 18205, 25, 3)]]
+    for f in fils:
+        f.start()
+    for f in fils:
+        f.join()
+    if len(sys.argv) > 1 and not echecs:
+        for nom in ("parcours", "refuse_la_bas"):
+            subprocess.run([sys.executable, os.path.join(ICI, "etape0.py"), "exporter",
+                            os.path.join(RACINE, nom, "projet"), os.path.join(os.path.abspath(sys.argv[1]), nom)],
+                           check=True, env=dict(os.environ, HOME=os.path.join(RACINE, nom, "maison")))
+    shutil.rmtree(RACINE, ignore_errors=True)
+    sys.exit("%d échec(s)" % len(echecs) if echecs else 0)

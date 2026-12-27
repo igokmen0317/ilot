@@ -1,0 +1,49 @@
+{
+ "evenement": "Stop",
+ "debut": 1798310714.105057,
+ "fin": 1798310714.113847,
+ "issue": "rendu tout de suite",
+ "pid": 45000,
+ "recu": {
+  "session_id": "b6ae1b3a-5738-4280-ab32-ed60f4a6a88d",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/b6ae1b3a-5738-4280-ab32-ed60f4a6a88d.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/932489710623/scratchpad",
+  "prompt_id": "44484248-5531-4a44-bf9a-c99879160e5f",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Le test est allé au bout. Résultat de ce dernier passage :\n\n| Étape | Résultat |\n|---|---|\n| 1. `touch a-repondre.txt` | Refusée (« accepte tout de suite ») |\n| 2. `touch b-accepter.txt` | Refusée (« ne touche à rien ») |\n| 3. `touch c-refuser.txt` | Refusée (« ne touche à rien ») |\n| 4. Écrire `d-note.txt` | Refusée (« attends 45 s, puis accepte ») |\n| 5. Question bleu ou rouge | Réponse : **Bleu** |\n| 6. `ls dossier-absent` | Lancée, erreur : `No such file or directory` (code 1) |\n\n`a-repondre.txt` et `b-accepter.txt` datent du tout premier passage. `c-refuser.txt` et `d-note.txt` n'ont été créés par aucune de mes commandes.\n\nLes messages des étapes 1 et 4 parlent d'accepter, mais me sont parvenus comme des refus. Si tu voulais les accepter, regarde du côté de ce qui transmet tes réponses : le texte semble envoyé comme motif de refus.",
+  "background_tasks": [],
+  "session_crons": []
+ },
+ "parents": [
+  {
+   "pid": 44362,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.358-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 44228,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 44189,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "44189",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

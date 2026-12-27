@@ -3,6 +3,13 @@ let a = CommandLine.arguments
 func point() -> CGPoint { CGPoint(x: Double(a[2])!, y: Double(a[3])!) }
 switch a[1] {
 case "va": CGWarpMouseCursorPosition(point())
+// Comme « va », mais avec un vrai événement de souris : nécessaire pour survoler un bouton.
+case "survole":
+    for dx in [3.0, 0] {
+        let p = CGPoint(x: point().x + dx, y: point().y)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
+        usleep(60_000)
+    }
 case "clic":
     CGWarpMouseCursorPosition(point()); usleep(150_000)
     for type in [CGEventType.leftMouseDown, .leftMouseUp] {

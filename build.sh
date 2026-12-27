@@ -3,17 +3,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-swift build -c release
+swift build -c release --product Ilot
+swift build -c release --product pilote-hook
 APP=build/Ilot.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/Ilot" "$APP/Contents/MacOS/Ilot"
+BIN="$(swift build -c release --show-bin-path)"
+cp "$BIN/Ilot" "$BIN/pilote-hook" "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 # arm64e : l'architecture du perl de macOS, qui charge cette bibliothèque.
 clang -dynamiclib -fobjc-arc -fvisibility=hidden -framework Foundation -mmacosx-version-min=14.0 \
     -arch arm64 -arch arm64e -arch x86_64 Pont/pont.m -o "$APP/Contents/Resources/pont.dylib"
 codesign --force --sign - "$APP/Contents/Resources/pont.dylib"
+codesign --force --sign - "$APP/Contents/MacOS/pilote-hook"
 codesign --force --sign - "$APP"
 echo "OK : $PWD/$APP"
 

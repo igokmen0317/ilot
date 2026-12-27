@@ -6,8 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/build"
 source ../outils-test/commun.sh
 loin; defaults delete local.ilot.app 2>/dev/null || true
-export HOME="$(mktemp -d)"; mkdir -p "$HOME/.claude"
-$BIN --claude-installer
+export HOME="$(mktemp -d /tmp/pilote.XXXXXX)"; mkdir -p "$HOME/.claude"
+$BIN --claude-installer --confirmer > /dev/null
+CMD=$(jq -r '.hooks.Stop[0].hooks[0].command' "$HOME/.claude/settings.json")
 $BIN & PID=$!; trap 'kill $PID 2>/dev/null || true' EXIT
 attend "premier lancement : ouverture" $OUVERT largeur; photo 1-premier
 sleep 5
@@ -19,8 +20,8 @@ attend "musique arrêtée" 150 largeur
 
 printf un | pbcopy; sleep 1; printf deux | pbcopy; sleep 1
 survol; attend "survol : ouverture" $OUVERT largeur
-./geste clic 370 16; sleep 0.4; ./geste clic 480 93
-attend "clic : copie l'ancien texte" un pbpaste; sleep 0.2; photo 3-copie
+sleep 0.5; ./geste survole 370 16; sleep 0.5; ./geste clic 480 93
+attend "onglet au survol, puis clic : copie l'ancien texte" un pbpaste; sleep 0.2; photo 3-copie
 ./geste clic 226 16; sleep 0.4; ./geste clic 660 136; sleep 0.4; photo 4-minuteur
 loin; attend "minuteur : îlot élargi" 278 largeur
 survol; sleep 1; ./geste clic 740 136; sleep 0.3; loin
@@ -29,30 +30,16 @@ attend "minuteur arrêté" 150 largeur
 ./geste va 512 5; attend "réouverture" $OUVERT largeur; ./geste clic 262 16; sleep 0.5; photo 8-activation
 ./geste clic 298 16; sleep 0.5; photo 9-calendrier; loin; sleep 1
 
-# Claude attend, puis l'utilisateur refuse : aucun hook, seulement une marque dans le journal.
-J="$HOME/journal.jsonl"; echo '{}' > "$J"
-hook() { printf '{"session_id":"s1","cwd":"/x/projet","transcript_path":"%s","tool_name":"Bash","tool_input":{"command":"npm run build"},"hook_event_name":"%s"}' "$J" "$1" | $BIN --claude-hook; }
-hook PermissionRequest > /dev/null &
-attend "Claude attend : îlot élargi" 278 largeur; photo 5-attente
+# Sessions de Claude Code, par le vrai pilote-hook. Aucun bouton : la réponse se donne dans Claude.
+hook() { printf '{"session_id":"%s","cwd":"/x/projet","tool_name":"Bash","tool_input":{"command":"npm run build"},"reason":"permission_denied","hook_event_name":"%s"}' "$1" "$2" | CLAUDE_CODE_ENTRYPOINT="${3:-cli}" /bin/sh -c "$CMD"; }
+hook s1 UserPromptSubmit; attend "au travail : îlot élargi" 278 largeur
+hook s2 PermissionRequest claude-vscode; sleep 0.8; photo 5-attente
 survol; sleep 1; photo 6-claude; loin; sleep 1
-sleep 1; echo "{\"type\":\"user\",\"isSidechain\":false,\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%S).999Z\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user for tool use]\"}]}}" >> "$J"
-attend "refus détecté" 150 largeur
-hook UserPromptSubmit
-attend "nouveau prompt" 278 largeur
-hook Stop; sleep 0.8; photo 7-fini
+hook s2 Interrupt; hook s1 Interrupt; attend "refus dans Claude : retour au repos" 150 largeur
+hook s1 UserPromptSubmit; attend "nouveau prompt" 278 largeur
+hook s1 Stop; sleep 0.8; photo 7-fini
 attend "fin : message puis repos" 150 largeur
-
-# Réponse depuis l'îlot, par de vrais clics.
-demande() { # nom, x du bouton, réponse attendue
-    hook UserPromptSubmit; hook PermissionRequest > reponse.txt & local h=$!
-    sleep 1; survol; sleep 0.8; photo "$1"; ./geste clic "$2" 62; loin
-    for _ in {1..20}; do kill -0 $h 2>/dev/null || break; sleep 0.2; done
-    attend "$1" "$3" jq -r .hookSpecificOutput.decision.behavior reponse.txt
-}
-demande a-autoriser 762 allow
-demande b-refuser 678 deny
-attend "aucune demande ne traîne" 0 sh -c 'ls "$HOME/Library/Application Support/Ilot/claude/demandes" | wc -l | tr -d " "'
-hook SessionEnd
+hook s1 SessionEnd; hook s2 SessionEnd
 
 if lsof -nP -a -i -p $PID; then echo "ÉCHEC : connexion réseau inattendue"; exit 1; fi
 kill -0 $PID; echo "ok  aucune connexion, app toujours active"; kill $PID; wait $PID 2>/dev/null || true

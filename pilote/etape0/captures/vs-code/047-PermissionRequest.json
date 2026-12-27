@@ -1,0 +1,75 @@
+{
+ "evenement": "PermissionRequest",
+ "debut": 1798310736.977967,
+ "fin": 1798310745.0791821,
+ "issue": "réponse envoyée : allow",
+ "pid": 45049,
+ "recu": {
+  "session_id": "b6ae1b3a-5738-4280-ab32-ed60f4a6a88d",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/b6ae1b3a-5738-4280-ab32-ed60f4a6a88d.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/932489710623/scratchpad",
+  "prompt_id": "2b7595f7-eed6-4d00-a4f0-ca4db96dae72",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch b-accepter.txt && sleep 6",
+   "description": "Create b-accepter.txt, then wait 6 seconds"
+  },
+  "permission_suggestions": [
+   {
+    "type": "addRules",
+    "rules": [
+     {
+      "toolName": "Bash",
+      "ruleContent": "touch b-accepter.txt && sleep 6"
+     }
+    ],
+    "behavior": "allow",
+    "destination": "localSettings"
+   },
+   {
+    "type": "addDirectories",
+    "directories": [
+     "/Users/moi/projet-test"
+    ],
+    "destination": "session"
+   },
+   {
+    "type": "setMode",
+    "mode": "acceptEdits",
+    "destination": "session"
+   }
+  ]
+ },
+ "parents": [
+  {
+   "pid": 44362,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.358-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 44228,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 44189,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "44189",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

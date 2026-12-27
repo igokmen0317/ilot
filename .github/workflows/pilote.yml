@@ -1,7 +1,7 @@
 name: Pilote
 on:
   push:
-    paths: ["pilote/**", ".github/workflows/pilote.yml"]
+    paths: ["pilote/**", "Sources/**", "Package.swift", ".github/workflows/pilote.yml"]
 permissions:
   contents: read
 jobs:
@@ -14,5 +14,7 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.358
       # Le Python d'Apple, celui que le kit utilise sur un Mac.
       - run: /usr/bin/python3 -I pilote/etape0/test-terminal.py captures
+      # Étape 2 : le même Claude Code, avec le vrai pilote-hook.
+      - run: ./build.sh && /usr/bin/python3 -I pilote/etape2/test-vrai-claude.py && /usr/bin/python3 -I pilote/etape3/test-vrai-claude.py
       # Une ligne par capture, pour les relire sans télécharger de fichier joint.
       - run: cd captures && find . -name '*.json' | sort | while read -r f; do echo "CAPTURE $f $(jq -c . "$f")"; done

@@ -185,6 +185,8 @@ final class ClaudeAppMonitor: ObservableObject {
     private(set) var session: ClaudeSession?
     private(set) var request: ClaudeRequest?
     private var prompt: ClaudeAppProbe.Prompt?
+    /// Appelé quand la session ou la demande a changé.
+    var onUpdate: (() -> Void)?
 
     // La variable d'environnement sert aux tests, avec une fausse app.
     private let bundle = ProcessInfo.processInfo.environment["ILOT_APP_CLAUDE"] ?? "com.anthropic.claudefordesktop"
@@ -198,7 +200,7 @@ final class ClaudeAppMonitor: ObservableObject {
 
     var needsPermission: Bool { enabled && !trusted }
 
-    init() { if enabled { start() } }
+    init() { if enabled, !CommandLine.arguments.contains("--essai") { start() } }
 
     func toggle() {
         enabled.toggle()
@@ -275,11 +277,13 @@ final class ClaudeAppMonitor: ObservableObject {
     private func read(_ pages: [ClaudeAppProbe.Page]) {
         busy = false
         guard enabled else { return }
+        let before = (session, request)
+        defer { if before.0 != session || before.1 != request { onUpdate?() } }
         let asking = pages.first { $0.prompt != nil }
         if asking?.prompt != prompt {
             prompt = asking?.prompt
             request = prompt.map {
-                ClaudeRequest(id: UUID().uuidString, session: Self.sessionID, project: "App Claude", tool: "",
+                ClaudeRequest(id: UUID().uuidString, session: Self.sessionID, project: "App Claude",
                               detail: $0.text.isEmpty ? "Ouvre Claude pour voir la demande." : $0.text,
                               created: Date(), answerable: !$0.text.isEmpty)
             }
@@ -314,7 +318,9 @@ final class ClaudeAppMonitor: ObservableObject {
             prompt = nil
             request = nil
             if session != nil, verbose { print("app-claude: aucune") }
+            let changed = session != nil
             session = nil
+            if changed { onUpdate?() }
             return
         }
         var name = title
@@ -325,8 +331,8 @@ final class ClaudeAppMonitor: ObservableObject {
         let same = session?.status == status
         let now = Date()
         if !same, verbose { print("app-claude: \(status.rawValue) \(name)") }
-        session = ClaudeSession(id: Self.sessionID, project: name, status: status,
-                                since: same ? session?.since ?? now : now,
-                                updated: same ? session?.updated ?? now : now, hostApp: bundle)
+        session = ClaudeSession(id: Self.sessionID, project: name, source: "App Claude", status: status,
+                                label: [.waiting: "attend ta réponse", .working: "écrit", .done: "a fini"][status] ?? "",
+                                since: same ? session?.since ?? now : now, hostApp: bundle)
     }
 }

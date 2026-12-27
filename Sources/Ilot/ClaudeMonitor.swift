@@ -1,176 +1,177 @@
 import AppKit
 import Combine
+import PiloteCore
 
 @MainActor
 final class ClaudeMonitor: ObservableObject {
     @Published var sessions: [ClaudeSession] = []
+    /// Demandes de Claude Code.
+    @Published private(set) var cards: [PilotCard] = []
+    /// Demande douteuse que la personne veut revoir.
+    @Published var reopened: PilotCard.ID?
+    /// Demandes de l'app Claude (conversation), lues à l'écran.
     @Published var requests: [ClaudeRequest] = []
-    @Published private(set) var installed = false
+    @Published private(set) var status = PilotMonitor.installer.status
     let app = ClaudeAppMonitor()
+    private let pilot = PilotMonitor()
     private var relay: AnyCancellable?
     var onChange: ((ClaudeSession) -> Void)?
-    private var poller: Timer?
+    var onRequest: (() -> Void)?
+    /// La demande à montrer maintenant.
+    var card: PilotCard? { cards.first { !$0.doubtful } ?? cards.first { $0.id == reopened } }
     private var isDemo = false
-    private var answered: Set<String> = []
-    private var checked: [String: (at: Date, stopped: Bool)] = [:]
 
+    var installed: Bool { status == .installed }
+    /// Pourquoi Pilote ne peut pas suivre Claude Code.
+    var problem: String? { pilot.problem }
     var waiting: [ClaudeSession] { sessions.filter { $0.status == .waiting } }
     var working: [ClaudeSession] { sessions.filter { $0.status == .working } }
 
     init() {
-        ClaudeInstaller.upgrade()
-        installed = ClaudeInstaller.isInstalled
-        announce()
         relay = app.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        let poller = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
-        }
-        RunLoop.main.add(poller, forMode: .common)
-        self.poller = poller
+        app.onUpdate = { [weak self] in self?.refresh() }
+        pilot.onChange = { [weak self] in self?.refresh() }
+        pilot.onRequest = { [weak self] in self?.onRequest?() }
+        if !CommandLine.arguments.contains("--demo") { follow() }
     }
 
-    private func poll() {
-        guard !isDemo else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: ClaudeFiles.sessions, includingPropertiesForKeys: nil)) ?? []
-        var found: [ClaudeSession] = []
-        for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                  var session = try? JSONDecoder().decode(ClaudeSession.self, from: data) else { continue }
-            let age = -session.updated.timeIntervalSinceNow
-            let closed = session.pid.map { kill($0, 0) != 0 && errno == ESRCH } ?? (age > 3600)
-            if closed {
-                try? FileManager.default.removeItem(at: file)
-                continue
-            }
-            if session.status == .working || session.status == .waiting, stopped(session) { session.status = .idle }
-            found.append(session)
+    /// N'écoute que si des hooks sont posés.
+    private func follow() {
+        switch status {
+        case .installed, .outdated: pilot.start()
+        case .absent: pilot.stop()
+        // Fichier peut-être en cours d'écriture : on garde ce qu'on sait.
+        case .unreadable: break
         }
+    }
+
+    func retry() { pilot.start() }
+
+    private func refresh() {
+        guard !isDemo else { return }
+        if pilot.cards != cards { cards = pilot.cards }
+        var found = pilot.sessions
         if let session = app.session { found.append(session) }
-        readRequests(for: found)
-        let order: [ClaudeSession.Status] = [.waiting, .working, .done, .idle]
+        let order: [ClaudeSession.Status] = [.waiting, .working, .failed, .done, .idle]
         found.sort {
             let (a, b) = (order.firstIndex(of: $0.status)!, order.firstIndex(of: $1.status)!)
-            return a != b ? a < b : $0.since > $1.since
+            if a != b { return a < b }
+            // La demande la plus ancienne d'abord ; sinon, le changement le plus récent.
+            return $0.status == .waiting ? $0.since < $1.since : $0.since > $1.since
         }
-        guard found != sessions else { return }
+        // Une session Claude Code ouverte dans l'app Claude est déjà suivie par son hook.
+        let asked = pilot.state.requests.isEmpty ? app.request.map { [$0] } ?? [] : []
+        if asked != requests { requests = asked }
+        guard found != sessions else { return objectWillChange.send() }
         let before = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.status) })
         sessions = found
         for session in found {
-            // Une session inconnue au lancement d'Îlot n'est pas une nouveauté.
+            // Une session tout juste découverte n'est pas une nouveauté.
             if let old = before[session.id], old != session.status { onChange?(session) }
         }
     }
 
-    /// Signale aux hooks que l'îlot est là pour répondre.
-    private func announce() {
-        ClaudeFiles.makeFolder(ClaudeFiles.sessions)
-        try? "\(getpid())".write(to: ClaudeFiles.app, atomically: true, encoding: .utf8)
-    }
+    func answer(_ card: PilotCard, _ answer: Answer) -> Bool { pilot.answer(card.id, answer) }
 
-    private func readRequests(for sessions: [ClaudeSession]) {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: ClaudeFiles.requests, includingPropertiesForKeys: nil)) ?? []
-        let waiting = Set(sessions.filter { $0.status == .waiting }.map(\.id))
-        var found: [ClaudeRequest] = []
-        for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                  let request = try? JSONDecoder().decode(ClaudeRequest.self, from: data) else { continue }
-            if let pid = request.pid, kill(pid, 0) != 0, errno == ESRCH {
-                try? FileManager.default.removeItem(at: file)
-            } else if waiting.contains(request.session), !answered.contains(request.id) {
-                found.append(request)
-            }
-        }
-        // Une session Claude Code ouverte dans l'app Claude est déjà suivie par son hook.
-        if found.isEmpty, let request = app.request { found.append(request) }
-        found.sort { $0.created < $1.created }
-        if found != requests { requests = found }
+    /// Répondre là-bas : aucune décision envoyée, et la conversation passe devant.
+    func leave(_ card: PilotCard) {
+        pilot.leave(card.id)
+        if let session = sessions.first(where: { $0.id == card.session }) { reveal(session) }
     }
 
     func answer(_ request: ClaudeRequest, allow: Bool) {
         requests.removeAll { $0.id == request.id }
-        guard !isDemo else { return }
-        if request.session == ClaudeAppMonitor.sessionID {
-            app.answer(allow: allow)
-        } else {
-            answered.insert(request.id)
-            try? (allow ? "oui" : "non").write(to: ClaudeFiles.answer(request.id), atomically: true, encoding: .utf8)
-        }
-    }
-
-    /// Une interruption ou un refus n'émet aucun événement de hook : on la cherche dans le journal.
-    private func stopped(_ session: ClaudeSession) -> Bool {
-        var lastSign = session.updated
-        if let path = session.transcript,
-           let changed = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date {
-            if changed > session.updated {
-                if checked[session.id]?.at != changed {
-                    checked[session.id] = (changed, Self.interrupted(path, after: session.updated))
-                }
-                if checked[session.id]?.stopped == true { return true }
-            }
-            lastSign = max(lastSign, changed)
-        }
-        // Échap avant le premier mot ne laisse aucune trace : délai de secours, plus long pendant un outil.
-        guard session.status == .working else { return false }
-        return -lastSign.timeIntervalSinceNow > (session.tool == nil ? 180 : 900)
-    }
-
-    private static func interrupted(_ path: String, after date: Date) -> Bool {
-        guard let file = FileHandle(forReadingAtPath: path) else { return false }
-        defer { try? file.close() }
-        let end = (try? file.seekToEnd()) ?? 0
-        try? file.seek(toOffset: end > 65_536 ? end - 65_536 : 0)
-        let text = String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self)
-        let format = ISO8601DateFormatter()
-        format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return text.split(separator: "\n").contains { line in
-            guard line.contains("[Request interrupted by user"),
-                  let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  entry["type"] as? String == "user", entry["isSidechain"] as? Bool != true,
-                  let stamp = (entry["timestamp"] as? String).flatMap(format.date(from:)), stamp > date,
-                  let parts = (entry["message"] as? [String: Any])?["content"] as? [[String: Any]]
-            else { return false }
-            return parts.contains { ($0["text"] as? String)?.hasPrefix("[Request interrupted by user") == true }
-        }
+        if !isDemo { app.answer(allow: allow) }
     }
 
     /// Le réglage a pu changer en dehors d'Îlot.
     func refreshInstalled() {
         guard !isDemo else { return }
-        let now = ClaudeInstaller.isInstalled
-        if now != installed { installed = now }
+        let now = PilotMonitor.installer.status
+        if now != status {
+            status = now
+            follow()
+        }
     }
 
+    /// Montre les changements, puis n'écrit qu'avec l'accord de la personne.
     func toggle() {
+        let installer = PilotMonitor.installer
         do {
-            // On relit le fichier : il a pu changer depuis le lancement.
-            if ClaudeInstaller.isInstalled { try ClaudeInstaller.uninstall() } else { try ClaudeInstaller.install() }
-            announce()
+            let adding = installer.status != .installed
+            let plan = try installer.plan(adding: adding)
+            if plan.isEmpty || confirm(plan, adding: adding) {
+                try installer.apply(plan)
+                PilotMonitor.removeOldFiles()
+            }
         } catch {
             NSApp.activate(ignoringOtherApps: true)
             NSAlert(error: error).runModal()
         }
-        installed = ClaudeInstaller.isInstalled
+        status = installer.status
+        follow()
+    }
+
+    private func confirm(_ plan: HookInstaller.Plan, adding: Bool) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = adding ? "Suivre Claude Code ?" : "Ne plus suivre Claude Code ?"
+        alert.informativeText = "Voici ce qui change dans ~/.claude/settings.json : \(plan.summary) "
+            + "Tes autres réglages restent identiques. Une copie datée est gardée à côté."
+        alert.addButton(withTitle: adding ? "Écrire ces changements" : "Retirer les hooks")
+        alert.addButton(withTitle: "Annuler")
+
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 560, height: 260))
+        text.isEditable = false
+        text.isHorizontallyResizable = true
+        text.textContainer?.widthTracksTextView = false
+        text.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        text.string = plan.diff
+        text.setAccessibilityLabel("Changements, ligne par ligne")
+        let scroll = NSScrollView(frame: text.frame)
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = true
+        scroll.borderType = .bezelBorder
+        scroll.documentView = text
+        alert.accessoryView = scroll
+
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func reveal(_ session: ClaudeSession) {
-        guard let id = session.hostApp,
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
-        NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        if let test = Rehearsal.shared { return test.say("ouvre \(session.link)") }
+        SessionOpener.open(session.link, host: session.hostApp)
+    }
+
+    /// Fausse demande, pour les captures.
+    func loadDemoRequest(_ command: String) {
+        let request = PiloteCore.Request(id: 1, session: "site-vitrine", tool: "Bash", input: .object(["command": .string(command)]),
+                                         directory: "/tmp/site-vitrine", since: Date())
+        cards = [PilotCard(id: 1, project: "site-vitrine", source: "VS Code", place: "Voir VS Code", tool: "Bash", since: Date() - 12,
+                           review: Review(request, project: "/tmp/site-vitrine"), canAnswer: true, doubtful: false, session: "site-vitrine")]
     }
 
     func loadDemo() {
         isDemo = true
-        installed = true
+        status = .installed
         let now = Date()
-        func demo(_ id: String, _ status: ClaudeSession.Status, _ tool: String?, _ ago: Double) -> ClaudeSession {
-            ClaudeSession(id: id, project: id, status: status, tool: tool, since: now - ago, updated: now)
+        func demo(_ project: String, _ source: String, _ status: ClaudeSession.Status, _ label: String, _ ago: Double) -> ClaudeSession {
+            ClaudeSession(id: project, project: project, source: source, status: status, label: label, since: now - ago)
         }
-        requests = [ClaudeRequest(id: "1", session: "site-vitrine", project: "site-vitrine", tool: "Bash",
-                                  detail: "npm run build && rsync -a dist/ serveur:/var/www/", created: now)]
-        sessions = [demo("site-vitrine", .waiting, "Bash", 12), demo("mon-app", .working, "Edit", 95),
-                    demo("scripts", .done, nil, 240)]
+        sessions = [demo("site-vitrine", "VS Code", .waiting, "demande ton accord · Bash", 12),
+                    demo("mon-app", "Terminal", .working, "travaille · Edit", 95),
+                    demo("api", "App Claude", .failed, "arrêté par une erreur", 180),
+                    demo("scripts", "Terminal", .done, "a fini", 240)]
+    }
+}
+
+extension HookInstaller.Plan {
+    var summary: String {
+        var parts: [String] = []
+        if removed > 0 { parts.append("\(removed) hook\(removed > 1 ? "s" : "") d'Îlot retiré\(removed > 1 ? "s" : "")") }
+        if added > 0 { parts.append("\(added) hooks ajoutés") }
+        return (parts.isEmpty ? "rien" : parts.joined(separator: ", ")) + "."
     }
 }

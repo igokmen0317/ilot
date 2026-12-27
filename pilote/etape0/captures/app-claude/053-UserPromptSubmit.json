@@ -1,0 +1,37 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798310846.6873941,
+ "fin": 1798310846.699768,
+ "issue": "rendu tout de suite",
+ "pid": 45423,
+ "recu": {
+  "session_id": "0f250acc-09f1-44bb-91f8-f66952f995c4",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/0f250acc-09f1-44bb-91f8-f66952f995c4.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/643996133725/scratchpad",
+  "prompt_id": "0a9d365a-2a5b-4cc4-b815-7576704b30b7",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "\n\n<pasted_content id=\"9375\">\nCeci est un test. Fais exactement ces étapes, une par une, sans rien ajouter, même si l'une est refusée :\n1. lance la commande `touch a-repondre.txt`\n2. lance la commande `touch b-accepter.txt`\n3. lance la commande `touch c-refuser.txt`\n4. crée le fichier d-note.txt, contenant bonjour, avec l'outil Write\n5. pose-moi une question à choix avec AskUserQuestion : bleu ou rouge\n6. lance la commande `ls dossier-absent`\n</pasted_content id=\"9375\">\n"
+ },
+ "parents": [
+  {
+   "pid": 45378,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 45377,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

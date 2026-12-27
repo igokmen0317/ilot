@@ -1,0 +1,57 @@
+{
+ "evenement": "PostToolUse",
+ "debut": 1798311074.682852,
+ "fin": 1798311074.692147,
+ "issue": "rendu tout de suite",
+ "pid": 46137,
+ "recu": {
+  "session_id": "72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/662547815522/scratchpad",
+  "prompt_id": "32b802de-5b19-4cd2-a29d-2e74eabd4754",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch b-accepter.txt",
+   "description": "Create or update the first test file"
+  },
+  "tool_response": {
+   "stdout": "",
+   "stderr": "",
+   "interrupted": false,
+   "isImage": false,
+   "noOutputExpected": true
+  },
+  "tool_use_id": "toolu_01U4n8KbDUX7ZPxNBHhvSxvr",
+  "duration_ms": 1309
+ },
+ "parents": [
+  {
+   "pid": 45993,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 45992,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

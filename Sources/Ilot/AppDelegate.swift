@@ -21,6 +21,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--demo") {
             state.loadDemo(tab: args.count > i + 1 ? args[i + 1] : nil)
+            if let k = args.firstIndex(of: "--demande"), args.count > k + 1 { state.claude.loadDemoRequest(args[k + 1]) }
+            if let k = args.firstIndex(of: "--photo"), args.count > k + 1 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [island] in
+                    island?.photo(to: args[k + 1])
+                    NSApp.terminate(nil)
+                }
+            }
+        } else if args.contains("--essai"), let island {
+            Rehearsal.start(state, island)
         } else if !UserDefaults.standard.bool(forKey: "dejaLance") {
             // Premier lancement : on montre où se trouve l'îlot.
             UserDefaults.standard.set(true, forKey: "dejaLance")
@@ -41,7 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         add(to: menu, "Lancer à l'ouverture de session", #selector(toggleLogin),
             on: SMAppService.mainApp.status == .enabled)
-        add(to: menu, "Suivre Claude Code", #selector(toggleClaude), on: state.claude.installed)
+        add(to: menu, state.claude.status == .outdated ? "Mettre à jour le suivi de Claude Code…" : "Suivre Claude Code…", #selector(toggleClaude), on: state.claude.installed)
+        add(to: menu, "Ouvrir l'îlot à chaque demande", #selector(toggleOpening), on: state.opensForRequests)
         add(to: menu, "Suivre l'app Claude", #selector(toggleClaudeApp), on: state.claude.app.enabled)
         if state.claude.app.enabled {
             add(to: menu, "Copier le diagnostic de l'app Claude", #selector(copyReport), on: false)
@@ -74,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openIsland() { state.open(hold: 3) }
     @objc private func toggleClaude() { state.claude.toggle() }
+    @objc private func toggleOpening() { state.opensForRequests.toggle() }
     @objc private func toggleClaudeApp() { state.claude.app.toggle() }
     @objc private func copyReport() {
         state.claude.app.report { [state] text in

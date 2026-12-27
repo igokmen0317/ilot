@@ -18,7 +18,7 @@ final class IslandHostingView: NSHostingView<IslandView> {
 @MainActor
 final class IslandController {
     private let state: IslandState
-    private let panel: IslandPanel
+    let panel: IslandPanel
     private var bag = Set<AnyCancellable>()
     private var shrink: DispatchWorkItem?
     private var mouseWatch: Timer?
@@ -97,6 +97,13 @@ final class IslandController {
         guard let screen else { return .zero }
         return NSRect(x: (screen.frame.midX - size.width / 2).rounded(),
                       y: screen.frame.maxY - size.height, width: size.width, height: size.height)
+    }
+
+    /// Image de la fenêtre d'Îlot seule, sans autorisation d'enregistrer l'écran. Pour relire l'affichage avec --demo.
+    func photo(to path: String) {
+        guard let view = panel.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: image)
+        try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
     private func place(_ size: CGSize) { panel.setFrame(frame(for: size), display: true) }

@@ -1,0 +1,94 @@
+{
+ "evenement": "PostToolUse",
+ "debut": 1798311180.234182,
+ "fin": 1798311180.2523782,
+ "issue": "rendu tout de suite",
+ "pid": 46418,
+ "recu": {
+  "session_id": "72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/662547815522/scratchpad",
+  "prompt_id": "32b802de-5b19-4cd2-a29d-2e74eabd4754",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch b-accepter.txt && sleep 6",
+   "description": "Update the first test file, then wait six seconds"
+  },
+  "tool_response": {
+   "stdout": "",
+   "stderr": "",
+   "interrupted": false,
+   "isImage": false,
+   "noOutputExpected": false,
+   "bashEditDiff": {
+    "files": [
+     {
+      "filePath": "/Users/moi/projet-test/enregistrements/1798311171.625-46377-PermissionRequest.json",
+      "hunks": [
+       {
+        "oldStart": 1,
+        "oldLines": 8,
+        "newStart": 1,
+        "newLines": 8,
+        "lines": [
+         " {",
+         "  \"evenement\": \"PermissionRequest\",",
+         "  \"debut\": 1798311171.624704,",
+         "- \"fin\": null,",
+         "- \"issue\": \"en attente\",",
+         "+ \"fin\": 1798311179.715573,",
+         "+ \"issue\": \"réponse envoyée : allow\",",
+         "  \"pid\": 46377,",
+         "  \"recu\": {",
+         "   \"session_id\": \"72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2\","
+        ]
+       }
+      ]
+     }
+    ],
+    "moreFiles": 0,
+    "changedFiles": [
+     "/Users/moi/projet-test/enregistrements/1798311171.625-46377-PermissionRequest.json"
+    ],
+    "changedLines": [
+     {
+      "added": 2,
+      "removed": 2
+     }
+    ]
+   }
+  },
+  "tool_use_id": "toolu_014UUHyWsgnN3AHqsppkS6WC",
+  "duration_ms": 6121
+ },
+ "parents": [
+  {
+   "pid": 45993,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 45992,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

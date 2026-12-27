@@ -1,0 +1,37 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798311060.456202,
+ "fin": 1798311060.709225,
+ "issue": "rendu tout de suite",
+ "pid": 46031,
+ "recu": {
+  "session_id": "72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/72926947-7aa5-41f6-9a1f-1c3ae9b6f5e2.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/662547815522/scratchpad",
+  "prompt_id": "32b802de-5b19-4cd2-a29d-2e74eabd4754",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "\n\n<pasted_content id=\"6681\">\nCeci est un test. Lance ces commandes une par une, chacune dans un appel séparé, même si l'une est refusée :\n1. `touch b-accepter.txt`\n2. `touch c-refuser.txt`\n3. `touch d-attendre.txt`\n4. `touch b-accepter.txt && sleep 6`\n5. `touch e-refuser.txt`\n</pasted_content id=\"6681\">\n"
+ },
+ "parents": [
+  {
+   "pid": 45993,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 45992,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

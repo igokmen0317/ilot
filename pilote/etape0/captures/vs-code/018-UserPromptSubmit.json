@@ -1,0 +1,39 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798310594.977845,
+ "fin": 1798310594.9880462,
+ "issue": "rendu tout de suite",
+ "pid": 44716,
+ "recu": {
+  "session_id": "b6ae1b3a-5738-4280-ab32-ed60f4a6a88d",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/b6ae1b3a-5738-4280-ab32-ed60f4a6a88d.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/932489710623/scratchpad",
+  "prompt_id": "96ffe037-78cd-4749-b651-f49374545750",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "<pasted_content id=\"365d\">\nCeci est un test. Fais exactement ces étapes, une par une, sans rien ajouter, même si l'une est refusée :\n1. lance la commande `touch a-repondre.txt`\n2. lance la commande `touch b-accepter.txt`\n3. lance la commande `touch c-refuser.txt`\n4. crée le fichier d-note.txt, contenant bonjour, avec l'outil Write\n5. pose-moi une question à choix avec AskUserQuestion : bleu ou rouge\n6. lance la commande `ls dossier-absent`\n</pasted_content id=\"365d\">"
+ },
+ "parents": [
+  {
+   "pid": 44362,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.358-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 44228,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 44189,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "44189",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

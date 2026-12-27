@@ -1,0 +1,35 @@
+{
+ "evenement": "SessionStart",
+ "debut": 1798311326.6207669,
+ "fin": 1798311326.6535392,
+ "issue": "rendu tout de suite",
+ "pid": 46699,
+ "recu": {
+  "session_id": "f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/862436027913/scratchpad",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
+ },
+ "parents": [
+  {
+   "pid": 46687,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 46686,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

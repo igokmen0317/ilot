@@ -8,7 +8,7 @@ struct IslandView: View {
         ZStack(alignment: .top) {
             if state.expanded {
                 ExpandedView(state: state)
-                    .frame(width: IslandState.expandedSize.width, height: IslandState.expandedSize.height)
+                    .frame(width: state.expandedSize.width, height: state.expandedSize.height)
                     .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
             } else {
                 CollapsedView(state: state)
@@ -74,7 +74,11 @@ struct CollapsedView: View {
         if let flash = state.flash {
             Image(systemName: flash.symbol)
         } else if !state.claude.waiting.isEmpty {
-            Image(systemName: "hand.raised.fill").foregroundStyle(.yellow)
+            HStack(spacing: 4) {
+                Image(systemName: "hand.raised.fill")
+                Text("\(state.claude.waiting.count)")
+            }
+            .foregroundStyle(.yellow)
         } else if state.timer.isActive {
             Image(systemName: "timer").foregroundStyle(.orange)
         } else if !state.claude.working.isEmpty {
@@ -93,12 +97,20 @@ struct CollapsedView: View {
         if let flash = state.flash {
             Text(flash.text)
         } else if !state.claude.waiting.isEmpty {
-            Text("Claude").foregroundStyle(.yellow)
+            if state.claude.working.isEmpty {
+                Text("Claude").foregroundStyle(.yellow)
+            } else {
+                HStack(spacing: 4) {
+                    Image(systemName: "terminal.fill")
+                    Text("\(state.claude.working.count)")
+                }
+                .foregroundStyle(.cyan)
+            }
         } else if state.timer.isActive {
             Text(state.timer.label).foregroundStyle(.orange)
         } else if !state.claude.working.isEmpty {
             HStack(spacing: 4) {
-                if state.claude.working.count > 1 { Text("\(state.claude.working.count)") }
+                Text("\(state.claude.working.count)")
                 Pulse(symbol: "ellipsis")
             }
             .foregroundStyle(.cyan)
@@ -142,8 +154,14 @@ struct ExpandedView: View {
                         .background(state.tab == tab ? Color.white.opacity(0.16) : .clear, in: Capsule())
                         .foregroundStyle(state.tab == tab ? .white : .gray)
                         .contentShape(Capsule())
+                        .overlay(alignment: .topTrailing) {
+                            if tab == .claude, state.tab != .claude, !state.claude.waiting.isEmpty {
+                                Image(systemName: "hand.raised.fill").font(.system(size: 8)).foregroundStyle(.yellow)
+                            }
+                        }
                 }
                 .buttonStyle(Soft("onglet-\(tab.rawValue)"))
+                .onHover { state.hover(tab, $0) }
                 .help(tab.title)
                 .accessibilityLabel(tab.title)
             }
@@ -375,7 +393,9 @@ struct ClaudeView: View {
 
     var body: some View {
         let app = state.claude.app
-        if state.claude.sessions.isEmpty, state.claude.installed, app.enabled, app.trusted {
+        if let card = state.claude.card {
+            RequestCard(state: state, card: card, count: state.claude.cards.filter { !$0.doubtful }.count).id(card.id)
+        } else if state.claude.sessions.isEmpty, state.claude.installed, state.claude.problem == nil, app.enabled, app.trusted {
             Placeholder(symbol: "terminal", text: "Tes sessions Claude Code et les réponses en cours dans l'app Claude apparaîtront ici")
                 .modifier(Card())
         } else {
@@ -385,14 +405,25 @@ struct ClaudeView: View {
                         setup("App Claude", "Coche Îlot dans Réglages › Confidentialité › Accessibilité",
                               "Ouvrir", app.openSettings)
                     }
+                    if let problem = state.claude.problem {
+                        setup("Claude Code", problem, "Réessayer", state.claude.retry)
+                    }
+                    if state.claude.status == .outdated {
+                        setup("Claude Code", "Les hooks viennent d'une autre version d'Îlot", "Mettre à jour…", state.claude.toggle)
+                    }
+                    ForEach(state.claude.cards) { card in
+                        setup(card.project, "Demande peut-être déjà réglée dans Claude · \(card.tool)", "Revoir") {
+                            state.claude.reopened = card.id
+                        }
+                    }
                     ForEach(state.claude.requests, content: request)
                     ForEach(state.claude.sessions.filter { session in
                         !state.claude.requests.contains { $0.session == session.id }
                     }, content: row)
                     if state.claude.sessions.isEmpty {
-                        if !state.claude.installed {
-                            setup("Claude Code", "Ajoute des hooks à ~/.claude/settings.json, original sauvegardé",
-                                  "Activer", state.claude.toggle)
+                        if state.claude.status == .absent || state.claude.status == .unreadable {
+                            setup("Claude Code", "Ajoute des hooks à ~/.claude/settings.json, après t'avoir montré lesquels",
+                                  "Activer…", state.claude.toggle)
                         }
                         if !app.enabled {
                             setup("App Claude", "Voir quand une réponse est finie. Demande l'accès Accessibilité",
@@ -428,7 +459,7 @@ struct ClaudeView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill").font(.system(size: 12)).foregroundStyle(.yellow)
-                Text(request.tool.isEmpty ? request.project : "\(request.project) · \(request.tool)")
+                Text(request.project)
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Spacer()
                 if request.answerable {
@@ -437,7 +468,7 @@ struct ClaudeView: View {
                 }
             }
             Text(request.detail)
-                .font(.system(size: 11, design: request.tool.isEmpty ? .default : .monospaced))
+                .font(.system(size: 11, design: .default))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
@@ -458,27 +489,38 @@ struct ClaudeView: View {
     private func row(_ session: ClaudeSession) -> some View {
         Button { state.claude.reveal(session) } label: {
             HStack(spacing: 10) {
-                Circle().fill(color(session.status)).frame(width: 8, height: 8)
+                // Un symbole par état : la couleur ne suffit pas.
+                Image(systemName: symbol(session.status))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(color(session.status)).frame(width: 14)
                 Text(session.project).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(label(session)).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
+                Text(session.label).font(.system(size: 12)).foregroundStyle(.gray).lineLimit(1)
                 Spacer()
+                Text(session.source).font(.system(size: 11)).foregroundStyle(.gray).lineLimit(1).fixedSize()
                 Text(session.since, style: .timer)
                     .font(.system(size: 11).monospacedDigit()).foregroundStyle(.gray)
+                    .multilineTextAlignment(.trailing).frame(width: 48, alignment: .trailing)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .modifier(Card(radius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(Soft("claude-\(session.id)"))
-        .help("Revenir à l'app")
+        .help("Ouvrir cette conversation")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(session.project), \(session.source), \(session.label)")
+        .accessibilityValue(Text(session.since, style: .relative))
+        .accessibilityHint("Ouvrir cette conversation")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { state.claude.reveal(session) }
     }
 
-    private func label(_ session: ClaudeSession) -> String {
-        switch session.status {
-        case .waiting: return "attend ta réponse"
-        case .working: return session.id == "app-claude" ? "écrit" : session.tool.map { "travaille · \($0)" } ?? "réfléchit"
-        case .done: return "a fini"
-        case .idle: return "au repos"
+    private func symbol(_ status: ClaudeSession.Status) -> String {
+        switch status {
+        case .waiting: return "hand.raised.fill"
+        case .working: return "ellipsis"
+        case .failed: return "exclamationmark.triangle.fill"
+        case .done: return "checkmark"
+        case .idle: return "moon.fill"
         }
     }
 
@@ -486,6 +528,7 @@ struct ClaudeView: View {
         switch status {
         case .waiting: return .yellow
         case .working: return .cyan
+        case .failed: return .red
         case .done: return .green
         case .idle: return .gray
         }

@@ -1,0 +1,57 @@
+{
+ "evenement": "PostToolUse",
+ "debut": 1798311388.040902,
+ "fin": 1798311388.049948,
+ "issue": "rendu tout de suite",
+ "pid": 46855,
+ "recu": {
+  "session_id": "f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/862436027913/scratchpad",
+  "prompt_id": "ec47ac21-f3a5-44f8-90b5-858c38047a31",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "touch d-attendre.txt",
+   "description": "Crée ou actualise le fichier d-attendre.txt"
+  },
+  "tool_response": {
+   "stdout": "",
+   "stderr": "",
+   "interrupted": false,
+   "isImage": false,
+   "noOutputExpected": true
+  },
+  "tool_use_id": "toolu_018TVhMEPPeYyaab9tVK36hU",
+  "duration_ms": 1445
+ },
+ "parents": [
+  {
+   "pid": 46687,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 46686,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

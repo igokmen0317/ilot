@@ -1,0 +1,39 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798310631.553337,
+ "fin": 1798310631.565208,
+ "issue": "rendu tout de suite",
+ "pid": 44780,
+ "recu": {
+  "session_id": "b6ae1b3a-5738-4280-ab32-ed60f4a6a88d",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/b6ae1b3a-5738-4280-ab32-ed60f4a6a88d.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/932489710623/scratchpad",
+  "prompt_id": "d4c63dc0-8282-4df1-9163-6e83b8f1645b",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "non ca va pas, oublie tout on recommence a zero"
+ },
+ "parents": [
+  {
+   "pid": 44362,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.358-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 44228,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 44189,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "44189",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

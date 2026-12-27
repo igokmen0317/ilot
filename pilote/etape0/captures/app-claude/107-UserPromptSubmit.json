@@ -1,0 +1,37 @@
+{
+ "evenement": "UserPromptSubmit",
+ "debut": 1798311326.908801,
+ "fin": 1798311326.921578,
+ "issue": "rendu tout de suite",
+ "pid": 46719,
+ "recu": {
+  "session_id": "f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/f71fefb5-1bb3-42a3-a9f6-7ecfbbdab3e9.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/862436027913/scratchpad",
+  "prompt_id": "ec47ac21-f3a5-44f8-90b5-858c38047a31",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Lance exactement `touch d-attendre.txt`, puis, dans un second appel, `touch f-accepter.txt && sleep 6`. Rien d'autre."
+ },
+ "parents": [
+  {
+   "pid": 46687,
+   "commande": "/Users/moi/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude"
+  },
+  {
+   "pid": 46686,
+   "commande": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+  },
+  {
+   "pid": 31569,
+   "commande": "/Applications/Claude.app/Contents/MacOS/Claude"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.anthropic.claudefordesktop",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

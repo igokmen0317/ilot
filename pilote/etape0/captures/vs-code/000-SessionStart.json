@@ -1,0 +1,37 @@
+{
+ "evenement": "SessionStart",
+ "debut": 1798310463.450635,
+ "fin": 1798310463.46782,
+ "issue": "rendu tout de suite",
+ "pid": 44009,
+ "recu": {
+  "session_id": "42c748c1-a316-452b-bb93-1a895a5824ff",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/42c748c1-a316-452b-bb93-1a895a5824ff.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/533902981643/scratchpad",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
+ },
+ "parents": [
+  {
+   "pid": 43996,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.351-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 43613,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 42403,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "42403",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}

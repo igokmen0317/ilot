@@ -1,0 +1,57 @@
+{
+ "evenement": "PermissionRequest",
+ "debut": 1798310588.01393,
+ "fin": 1798310592.036021,
+ "issue": "interrompu par SIGTERM",
+ "pid": 44697,
+ "recu": {
+  "session_id": "b6ae1b3a-5738-4280-ab32-ed60f4a6a88d",
+  "transcript_path": "/Users/moi/.claude/projects/-Users-moi-projet-test/b6ae1b3a-5738-4280-ab32-ed60f4a6a88d.jsonl",
+  "cwd": "/Users/moi/projet-test",
+  "scratchpad_dir": "/private/tmp/claude-501/s/932489710623/scratchpad",
+  "prompt_id": "1e77265e-3ed2-439d-b871-8102edf81034",
+  "permission_mode": "default",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-opus-5-6",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PermissionRequest",
+  "tool_name": "Write",
+  "tool_input": {
+   "file_path": "/Users/moi/projet-test/d-note.txt",
+   "content": "bonjour"
+  },
+  "permission_suggestions": [
+   {
+    "type": "setMode",
+    "mode": "acceptEdits",
+    "destination": "session"
+   }
+  ]
+ },
+ "parents": [
+  {
+   "pid": 44362,
+   "commande": "/Users/moi/.vscode/extensions/anthropic.claude-code-2.1.358-darwin-arm64/resources/native-binary/claude"
+  },
+  {
+   "pid": 44228,
+   "commande": "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"
+  },
+  {
+   "pid": 44189,
+   "commande": "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
+  }
+ ],
+ "environnement": {
+  "CLAUDE_CODE_ENTRYPOINT": "claude-vscode",
+  "CLAUDECODE": "1",
+  "__CFBundleIdentifier": "com.microsoft.VSCode",
+  "VSCODE_PID": "44189",
+  "VSCODE_IPC_HOOK": "/Users/moi/Library/Application Support/Code/1.14-main.sock",
+  "CLAUDE_PROJECT_DIR": "/Users/moi/projet-test"
+ }
+}
