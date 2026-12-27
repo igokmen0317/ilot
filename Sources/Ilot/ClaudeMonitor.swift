@@ -30,6 +30,11 @@ final class ClaudeMonitor: ObservableObject {
     init() {
         relay = app.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         app.onUpdate = { [weak self] in self?.refresh() }
+        app.isCode = { [weak self] address in
+            // Sans hooks, lire l'écran reste le seul moyen de suivre l'onglet Code.
+            guard let self, self.status == .installed || self.status == .outdated else { return false }
+            return ClaudePage.isCode(address, hooked: self.pilot.isCodeActive)
+        }
         pilot.onChange = { [weak self] in self?.refresh() }
         pilot.onRequest = { [weak self] in self?.onRequest?() }
         if !CommandLine.arguments.contains("--demo") { follow() }

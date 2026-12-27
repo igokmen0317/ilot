@@ -1,5 +1,17 @@
 import Foundation
 
+/// Page affichée dans l'app Claude, d'après son adresse.
+public enum ClaudePage {
+    /// Onglet Code : ses sessions sont suivies par les hooks, pas en lisant l'écran.
+    /// `hooked` : une session Code de l'app est au travail ou attend, d'après ses hooks.
+    public static func isCode(_ address: String, hooked: Bool) -> Bool {
+        let path = URL(string: address)?.path ?? ""
+        if path == "/epitaxy" || path.hasPrefix("/epitaxy/") { return true }
+        // Adresse inconnue pendant qu'une session Code travaille : c'est sans doute elle.
+        return hooked && path != "/chat" && !path.hasPrefix("/chat/")
+    }
+}
+
 /// Comment revenir à une conversation précise, selon l'app qui l'héberge.
 public enum SessionLink: Equatable, Sendable {
     /// Lien que l'app Claude donne elle-même pour ses sessions.

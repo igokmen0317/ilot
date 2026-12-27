@@ -84,7 +84,8 @@ final class PilotMonitor {
     }
 
     var sessions: [ClaudeSession] {
-        state.sessions.values.map { s in
+        // L'app Claude démarre Claude Code dès qu'on ouvre une ancienne conversation, sans rien lui demander.
+        state.sessions.values.filter { $0.used || $0.source != .claudeApp }.map { s in
             let request = state.requests.first { $0.session == s.id && $0.isOpen }
             let sent = state.requests.last { $0.session == s.id && $0.answer != nil && !$0.doubtful }?.answer
             var status: ClaudeSession.Status, label: String
@@ -108,6 +109,11 @@ final class PilotMonitor {
             return ClaudeSession(id: s.id, project: s.project.isEmpty ? "Sans dossier" : s.project, source: s.source.name,
                                  status: status, label: label, since: request?.since ?? s.since, hostApp: origins[s.id]?.host, link: link(s))
         }
+    }
+
+    /// Une session de l'onglet Code de l'app Claude est en cours.
+    var isCodeActive: Bool {
+        state.sessions.values.contains { $0.source == .claudeApp && ($0.activity == .working || state.isWaiting($0)) }
     }
 
     private func link(_ s: Session) -> SessionLink {

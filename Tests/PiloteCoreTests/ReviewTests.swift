@@ -68,6 +68,13 @@ import Testing
         #expect(script.contains("tty of t is \"/dev/ttys003\""))
     }
 
+    @Test("onglet Code reconnu, conversation gardée") func pages() {
+        #expect(ClaudePage.isCode("https://claude.ai/epitaxy/local_a-1", hooked: false))
+        #expect(!ClaudePage.isCode("https://claude.ai/chat/7c13", hooked: true))
+        #expect(!ClaudePage.isCode("https://claude.ai/new", hooked: false))
+        #expect(ClaudePage.isCode("https://claude.ai/autre", hooked: true))
+    }
+
     @Test("identifiant douteux ou absent : l'app seulement") func unsafe() {
         for id in ["local_a/../new?q=x", "autre", "local_é", ""] { #expect(link(.claudeApp, inApp: id) == .app) }
         #expect(link(.claudeApp) == .app)

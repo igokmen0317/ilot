@@ -139,6 +139,12 @@ Vérifié :
 
 Défaut trouvé par ces tests et corrigé : après un gel, Îlot s'arrêtait en écrivant à un hook déjà parti.
 
+Corrigé le 27 décembre, au changement de conversation dans l'app Claude :
+
+- Ouvrir une ancienne conversation lance Claude Code sans rien lui demander : elle n'apparaît plus dans l'îlot avant de travailler.
+- L'onglet Code était suivi deux fois, par les hooks et par la lecture de l'écran. L'écran n'y est plus lu quand les hooks sont posés. Reconnu à l'adresse `/epitaxy/`, celle des liens de l'app ; pas encore vérifié sur l'app en direct.
+- Animation « au travail » : 3,8 % puis 1,3 % d'un cœur (fenêtre invisible, 6 s).
+
 Pas vérifié : VS Code et l'app Claude avec `pilote-hook` en direct, les raccourcis frappés au clavier (l'événement est simulé), VoiceOver.
 
 ## Îlot, socle commun

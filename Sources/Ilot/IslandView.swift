@@ -667,7 +667,14 @@ struct Pulse: View {
         } else {
             TimelineView(.periodic(from: .now, by: 0.6)) { context in
                 let step = Int(context.date.timeIntervalSinceReferenceDate / 0.6) % 3
-                Image(systemName: symbol, variableValue: Double(step + 1) / 3)
+                // Changer `variableValue` d'une même image lance une animation à chaque pas : on garde
+                // les trois images, et on n'en montre qu'une.
+                ZStack {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: symbol, variableValue: Double(i + 1) / 3).opacity(i == step ? 1 : 0)
+                    }
+                }
+                .transaction { $0.animation = nil }
             }
         }
     }

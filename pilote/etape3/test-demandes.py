@@ -155,6 +155,12 @@ def la_bas(app):
         e = app.jusqua("demande=aucune")
         verifie("... toujours signalée en attente", "demande ton accord" in e, e)
         Hook(app, session, evenement="SessionEnd").decision()
+    # Ouvrir une ancienne conversation dans l'app Claude lance Claude Code, sans rien lui demander.
+    Hook(app, "vue", evenement="SessionStart", source="claude-desktop").decision(); time.sleep(0.3)
+    verifie("conversation seulement ouverte : pas de ligne", app.etat().endswith("sessions="), app.etat())
+    Hook(app, "vue", evenement="UserPromptSubmit", source="claude-desktop").decision()
+    verifie("... ligne dès qu'elle travaille", app.jusqua("sessions=réfléchit") is not None)
+    Hook(app, "vue", evenement="SessionEnd").decision()
     # Clic sur une ligne de session.
     Hook(app, "l", evenement="Stop", source="claude-desktop").decision(); app.jusqua("sessions=a fini")
     n = sum(l.startswith("ouvre") for l in app.lignes)

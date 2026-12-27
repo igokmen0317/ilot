@@ -187,6 +187,8 @@ final class ClaudeAppMonitor: ObservableObject {
     private var prompt: ClaudeAppProbe.Prompt?
     /// Appelé quand la session ou la demande a changé.
     var onUpdate: (() -> Void)?
+    /// Page déjà suivie par les hooks de Claude Code.
+    var isCode: ((String) -> Bool)?
 
     // La variable d'environnement sert aux tests, avec une fausse app.
     private let bundle = ProcessInfo.processInfo.environment["ILOT_APP_CLAUDE"] ?? "com.anthropic.claudefordesktop"
@@ -277,6 +279,7 @@ final class ClaudeAppMonitor: ObservableObject {
     private func read(_ pages: [ClaudeAppProbe.Page]) {
         busy = false
         guard enabled else { return }
+        let pages = pages.filter { !(isCode?($0.url) ?? false) }
         let before = (session, request)
         defer { if before.0 != session || before.1 != request { onUpdate?() } }
         let asking = pages.first { $0.prompt != nil }

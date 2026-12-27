@@ -70,6 +70,8 @@ public struct Session: Equatable, Identifiable, Sendable {
     public var tool: String?
     /// Début de l'activité actuelle.
     public var since: Date
+    /// Faux tant que rien d'autre que son ouverture n'a été vu.
+    public var used = false
 
     public var project: String { URL(fileURLWithPath: directory).lastPathComponent }
 }
@@ -171,6 +173,7 @@ public struct PilotState: Equatable, Sendable {
         var s = sessions[e.session] ?? Session(id: e.session, source: e.source, directory: e.directory,
                                                activity: .idle, tool: nil, since: e.date)
         if s.source == .unknown { s.source = e.source }
+        if e.kind != .sessionStart { s.used = true }
         if let activity = activity(after: e) {
             if s.activity != activity { s.since = e.date }
             s.activity = activity
