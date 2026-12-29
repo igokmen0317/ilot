@@ -30,11 +30,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else if args.contains("--essai"), let island {
             Rehearsal.start(state, island)
-        } else if !UserDefaults.standard.bool(forKey: "dejaLance") {
-            // Premier lancement : on montre où se trouve l'îlot.
-            UserDefaults.standard.set(true, forKey: "dejaLance")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.state.open(hold: 5) }
+        } else {
+            state.memory.start()
+            if !UserDefaults.standard.bool(forKey: "dejaLance") {
+                // Premier lancement : on montre où se trouve l'îlot.
+                UserDefaults.standard.set(true, forKey: "dejaLance")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.state.open(hold: 5) }
+            }
         }
+        #if DEBUG
+        // --simuler-memoire normale|elevee|critique
+        if let i = args.firstIndex(of: "--simuler-memoire"), args.count > i + 1 {
+            let levels: [String: MemoryPressure] = ["normale": .normal, "elevee": .elevated, "critique": .critical]
+            if let level = levels[args[i + 1]] { state.memory.simulate(level) }
+        }
+        #endif
     }
 
     /// Rouvrir l'app depuis le Finder ou Spotlight montre l'îlot.
@@ -56,8 +66,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if state.claude.app.enabled {
             add(to: menu, "Copier le diagnostic de l'app Claude", #selector(copyReport), on: false)
         }
+        if state.claude.t3.available {
+            add(to: menu, "Suivre T3 Code", #selector(toggleT3), on: state.claude.t3.enabled)
+        }
+        add(to: menu, "Alerte mémoire", #selector(toggleMemory), on: state.memory.enabled)
         add(to: menu, "Historique du presse-papiers", #selector(toggleClipboard), on: state.clipboard.enabled)
         add(to: menu, "Effacer l'historique", #selector(clearClipboard), on: false)
+        #if DEBUG
+        let levels = NSMenu()
+        for level in [MemoryPressure.normal, .elevated, .critical] {
+            add(to: levels, level.label, #selector(simulateMemory), on: state.memory.level == level)
+            levels.items.last?.tag = Int(level.rawValue)
+        }
+        let simulation = NSMenuItem(title: "Simuler la mémoire", action: nil, keyEquivalent: "")
+        simulation.submenu = levels
+        menu.addItem(simulation)
+        #endif
         menu.addItem(.separator())
         add(to: menu, "Quitter Îlot", #selector(quit), on: false)
     }
@@ -86,6 +110,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleClaude() { state.claude.toggle() }
     @objc private func toggleOpening() { state.opensForRequests.toggle() }
     @objc private func toggleClaudeApp() { state.claude.app.toggle() }
+    @objc private func toggleT3() { state.claude.t3.toggle() }
+    @objc private func toggleMemory() { state.memory.toggle() }
+    #if DEBUG
+    @objc private func simulateMemory(_ item: NSMenuItem) {
+        if let level = MemoryPressure(rawValue: Int32(item.tag)) { state.memory.simulate(level) }
+    }
+    #endif
     @objc private func copyReport() {
         state.claude.app.report { [state] text in
             state.clipboard.copy(text)

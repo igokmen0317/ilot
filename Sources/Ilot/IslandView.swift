@@ -14,12 +14,12 @@ struct IslandView: View {
                 CollapsedView(state: state)
                     .frame(width: state.collapsedSize.width, height: state.collapsedSize.height)
                     .contentShape(Rectangle())
-                    .onTapGesture { state.open() }
+                    .onTapGesture { state.activate() }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Îlot")
                     .accessibilityValue(state.summary)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { state.open(hold: 10) }
+                    .accessibilityAction { state.activate(hold: 10) }
                     .transition(.opacity)
             }
         }
@@ -72,13 +72,15 @@ struct CollapsedView: View {
 
     @ViewBuilder private var left: some View {
         if let flash = state.flash {
-            Image(systemName: flash.symbol)
+            Image(systemName: flash.symbol).foregroundStyle(flash.tint)
         } else if !state.claude.waiting.isEmpty {
             HStack(spacing: 4) {
                 Image(systemName: "hand.raised.fill")
                 Text("\(state.claude.waiting.count)")
             }
             .foregroundStyle(.yellow)
+        } else if state.memory.level == .critical {
+            Image(systemName: Tab.memory.symbol).foregroundStyle(.red)
         } else if state.timer.isActive {
             Image(systemName: "timer").foregroundStyle(.orange)
         } else if !state.claude.working.isEmpty {
@@ -95,10 +97,10 @@ struct CollapsedView: View {
 
     @ViewBuilder private var right: some View {
         if let flash = state.flash {
-            Text(flash.text)
+            Text(flash.text).foregroundStyle(flash.tint).fixedSize()
         } else if !state.claude.waiting.isEmpty {
             if state.claude.working.isEmpty {
-                Text("Claude").foregroundStyle(.yellow)
+                Text(state.claude.waitingName).foregroundStyle(.yellow).fixedSize()
             } else {
                 HStack(spacing: 4) {
                     Image(systemName: "terminal.fill")
@@ -106,6 +108,8 @@ struct CollapsedView: View {
                 }
                 .foregroundStyle(.cyan)
             }
+        } else if state.memory.level == .critical {
+            Text("RAM").foregroundStyle(.red)
         } else if state.timer.isActive {
             Text(state.timer.label).foregroundStyle(.orange)
         } else if !state.claude.working.isEmpty {
@@ -136,6 +140,7 @@ struct ExpandedView: View {
                 case .calendar: CalendarView(state: state)
                 case .shelf: ShelfView(state: state)
                 case .clipboard: ClipboardView(state: state)
+                case .memory: MemoryView(state: state)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -146,7 +151,7 @@ struct ExpandedView: View {
 
     private var header: some View {
         HStack(spacing: 4) {
-            ForEach(Tab.allCases, id: \.self) { tab in
+            ForEach(Tab.permanent, id: \.self) { tab in
                 Button { state.tab = tab } label: {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 12, weight: .semibold))
@@ -166,6 +171,23 @@ struct ExpandedView: View {
                 .accessibilityLabel(tab.title)
             }
             Spacer()
+            if state.memory.level != .normal {
+                Button(action: state.openMemory) {
+                    HStack(spacing: 4) {
+                        Image(systemName: Tab.memory.symbol)
+                        Text("RAM")
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 8).frame(height: 24)
+                    .background(state.memory.level.tint.opacity(state.tab == .memory ? 0.3 : 0.16), in: Capsule())
+                    .foregroundStyle(state.memory.level.tint)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(Soft("memoire"))
+                .padding(.trailing, 8)
+                .help("\(state.memory.level.label) : voir les apps")
+                .accessibilityLabel(state.memory.level.label)
+            }
             if let device = state.headphones.device, let level = device.level {
                 HStack(spacing: 4) {
                     Image(systemName: device.symbol)
@@ -392,11 +414,12 @@ struct ClaudeView: View {
     @ObservedObject var state: IslandState
 
     var body: some View {
-        let app = state.claude.app
+        let app = state.claude.app, t3 = state.claude.t3
         if let card = state.claude.card {
             RequestCard(state: state, card: card, count: state.claude.cards.filter { !$0.doubtful }.count).id(card.id)
-        } else if state.claude.sessions.isEmpty, state.claude.installed, state.claude.problem == nil, app.enabled, app.trusted {
-            Placeholder(symbol: "terminal", text: "Tes sessions Claude Code et les réponses en cours dans l'app Claude apparaîtront ici")
+        } else if state.claude.sessions.isEmpty, state.claude.installed, state.claude.problem == nil, app.enabled, app.trusted,
+                  t3.enabled ? !t3.unreadable : !t3.available {
+            Placeholder(symbol: "terminal", text: "Tes sessions Claude Code\(t3.enabled ? ", tes fils T3 Code" : "") et les réponses en cours dans l'app Claude apparaîtront ici")
                 .modifier(Card())
         } else {
             ScrollView(showsIndicators: false) {
@@ -416,6 +439,9 @@ struct ClaudeView: View {
                             state.claude.reopened = card.id
                         }
                     }
+                    if t3.unreadable {
+                        setup("T3 Code", "Cette version de T3 Code n'est pas reconnue par Îlot", "Désactiver", t3.toggle)
+                    }
                     ForEach(state.claude.requests, content: request)
                     ForEach(state.claude.sessions.filter { session in
                         !state.claude.requests.contains { $0.session == session.id }
@@ -428,6 +454,10 @@ struct ClaudeView: View {
                         if !app.enabled {
                             setup("App Claude", "Voir quand une réponse est finie. Demande l'accès Accessibilité",
                                   "Activer", app.toggle)
+                        }
+                        if !t3.enabled, t3.available {
+                            setup("T3 Code", "Voir les fils qui travaillent, t'attendent ou ont fini. Lecture seule",
+                                  "Activer", t3.toggle)
                         }
                     }
                 }
@@ -532,6 +562,37 @@ struct ClaudeView: View {
         case .done: return .green
         case .idle: return .gray
         }
+    }
+}
+
+struct MemoryView: View {
+    @ObservedObject var state: IslandState
+
+    var body: some View {
+        let level = state.memory.level
+        VStack(alignment: .leading, spacing: 6) {
+            Text(level.label)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(level == .normal ? .gray : level.tint)
+            ForEach(state.memory.apps, content: row)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func row(_ app: MemoryMonitor.App) -> some View {
+        Button { state.memory.reveal(app) } label: {
+            HStack(spacing: 10) {
+                if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 20, height: 20) }
+                Text(app.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Spacer()
+                Text(app.size).font(.system(size: 12).monospacedDigit()).foregroundStyle(.gray)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .modifier(Card(radius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Soft("memoire-\(app.id)"))
+        .help("Afficher l'app")
     }
 }
 

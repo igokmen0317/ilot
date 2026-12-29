@@ -13,8 +13,9 @@ final class ClaudeMonitor: ObservableObject {
     @Published var requests: [ClaudeRequest] = []
     @Published private(set) var status = PilotMonitor.installer.status
     let app = ClaudeAppMonitor()
+    let t3 = T3Monitor()
     private let pilot = PilotMonitor()
-    private var relay: AnyCancellable?
+    private var relays: [AnyCancellable] = []
     var onChange: ((ClaudeSession) -> Void)?
     var onRequest: (() -> Void)?
     /// La demande à montrer maintenant.
@@ -26,9 +27,14 @@ final class ClaudeMonitor: ObservableObject {
     var problem: String? { pilot.problem }
     var waiting: [ClaudeSession] { sessions.filter { $0.status == .waiting } }
     var working: [ClaudeSession] { sessions.filter { $0.status == .working } }
+    /// D'où vient la session qui attend, pour l'îlot replié.
+    var waitingName: String { waiting.first.map(T3Monitor.owns) == true ? "T3 Code" : "Claude" }
 
     init() {
-        relay = app.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        relays = [app.objectWillChange, t3.objectWillChange].map { change in
+            change.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
+        t3.onUpdate = { [weak self] in self?.refresh() }
         app.onUpdate = { [weak self] in self?.refresh() }
         app.isCode = { [weak self] address in
             // Sans hooks, lire l'écran reste le seul moyen de suivre l'onglet Code.
@@ -54,8 +60,9 @@ final class ClaudeMonitor: ObservableObject {
 
     private func refresh() {
         guard !isDemo else { return }
-        if pilot.cards != cards { cards = pilot.cards }
-        var found = pilot.sessions
+        let current = pilot.cards.map(t3.label)
+        if current != cards { cards = current }
+        var found = t3.merge(pilot.sessions)
         if let session = app.session { found.append(session) }
         let order: [ClaudeSession.Status] = [.waiting, .working, .failed, .done, .idle]
         found.sort {
@@ -81,7 +88,7 @@ final class ClaudeMonitor: ObservableObject {
     /// Répondre là-bas : aucune décision envoyée, et la conversation passe devant.
     func leave(_ card: PilotCard) {
         pilot.leave(card.id)
-        if let session = sessions.first(where: { $0.id == card.session }) { reveal(session) }
+        if let session = sessions.first(where: { $0.id == card.session || $0.id == t3.owner(of: card.session) }) { reveal(session) }
     }
 
     func answer(_ request: ClaudeRequest, allow: Bool) {

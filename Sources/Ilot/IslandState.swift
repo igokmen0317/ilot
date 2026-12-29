@@ -1,9 +1,14 @@
 import AppKit
 import Combine
 import PiloteCore
+import SwiftUI
 
 enum Tab: String, CaseIterable {
     case home = "accueil", claude, calendar = "calendrier", shelf = "etagere", clipboard = "presse"
+    /// Ouvert par le bouton d'alerte, absent des onglets permanents.
+    case memory = "memoire"
+
+    static let permanent = allCases.filter { $0 != .memory }
 
     var symbol: String {
         switch self {
@@ -12,6 +17,7 @@ enum Tab: String, CaseIterable {
         case .calendar: return "calendar"
         case .shelf: return "tray.fill"
         case .clipboard: return "doc.on.clipboard.fill"
+        case .memory: return "memorychip.fill"
         }
     }
 
@@ -22,6 +28,7 @@ enum Tab: String, CaseIterable {
         case .calendar: return "Calendrier"
         case .shelf: return "Étagère"
         case .clipboard: return "Presse-papiers"
+        case .memory: return "Mémoire"
         }
     }
 }
@@ -30,6 +37,7 @@ enum Tab: String, CaseIterable {
 struct Flash: Equatable {
     var symbol: String
     var text: String
+    var tint = Color.white
 }
 
 @MainActor
@@ -52,6 +60,7 @@ final class IslandState: ObservableObject {
     let calendar = CalendarMonitor()
     let headphones = HeadphonesMonitor()
     let claude = ClaudeMonitor()
+    let memory = MemoryMonitor()
 
     private var openedAt = Date.distantPast
     private var tabHover: DispatchWorkItem?
@@ -88,7 +97,7 @@ final class IslandState: ObservableObject {
         // Les vues observent cet objet : on relaie les changements des moniteurs.
         for change in [media.objectWillChange, battery.objectWillChange,
                        timer.objectWillChange, clipboard.objectWillChange, claude.objectWillChange,
-                       calendar.objectWillChange, headphones.objectWillChange] {
+                       calendar.objectWillChange, headphones.objectWillChange, memory.objectWillChange] {
             change.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         }
         battery.onPlugChange = { [weak self] charging, percent in
@@ -97,7 +106,7 @@ final class IslandState: ObservableObject {
         claude.onChange = { [weak self] session in
             // L'attente reste affichée tant qu'elle dure ; seule la fin a besoin d'un message.
             if session.status == .done {
-                self?.show(Flash(symbol: "checkmark.circle.fill", text: "Claude"), seconds: 4)
+                self?.show(Flash(symbol: "checkmark.circle.fill", text: T3Monitor.owns(session) ? "T3 Code" : "Claude"), seconds: 4)
             } else if session.status == .failed {
                 self?.show(Flash(symbol: "exclamationmark.triangle.fill", text: "Erreur"), seconds: 4)
             }
@@ -108,6 +117,9 @@ final class IslandState: ObservableObject {
             self.openedForRequest = true
         }
         objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.followCard() }.store(in: &bag)
+        memory.onRise = { [weak self] level in
+            self?.show(Flash(symbol: Tab.memory.symbol, text: "RAM", tint: level.tint), seconds: 4)
+        }
         timer.onFinish = { [weak self] in
             NSSound(named: "Glass")?.play()
             self?.show(Flash(symbol: "bell.fill", text: "Fini"), seconds: 6)
@@ -153,6 +165,13 @@ final class IslandState: ObservableObject {
 
     var hasActivity: Bool {
         flash != nil || timer.isActive || media.isPlaying || !claude.waiting.isEmpty || !claude.working.isEmpty
+            || memory.level == .critical
+    }
+
+    /// L'alerte mémoire est ce que montre l'îlot replié.
+    private var showsMemory: Bool {
+        if let flash { return flash.symbol == Tab.memory.symbol }
+        return memory.level == .critical && claude.waiting.isEmpty
     }
 
     var collapsedSize: CGSize {
@@ -174,6 +193,8 @@ final class IslandState: ObservableObject {
         guard !expanded else { return }
         holdUntil = Date() + seconds
         openedAt = Date()
+        // La liste des apps date du dernier clic : on ne la rouvre pas toute seule.
+        if tab == .memory { tab = .home }
         if !claude.waiting.isEmpty { tab = .claude }
         shelf.removeAll { !FileManager.default.fileExists(atPath: $0.path) }
         claude.refreshInstalled()
@@ -184,16 +205,32 @@ final class IslandState: ObservableObject {
         expanded = true
     }
 
+    /// Clic sur l'îlot replié : va droit à l'alerte si c'est elle qui est affichée.
+    func activate(hold seconds: Double = 0) {
+        let alert = showsMemory
+        open(hold: seconds)
+        if alert { openMemory() }
+    }
+
+    func openMemory() {
+        tabHover?.cancel()
+        memory.readApps()
+        tab = .memory
+    }
+
     /// Résumé lu par VoiceOver.
     var summary: String {
+        if showsMemory { return memory.level.label }
         if let flash { return flash.text }
         let (waiting, working) = (claude.waiting.count, claude.working.count)
+        // « Claude » n'est dit que si toutes les sessions en viennent.
+        let kind = claude.sessions.contains(where: T3Monitor.owns) ? "" : " Claude"
         if waiting > 0 {
-            return (waiting == 1 ? "Une session Claude attend ta réponse" : "\(waiting) sessions Claude attendent ta réponse")
+            return (waiting == 1 ? "Une session\(kind) attend ta réponse" : "\(waiting) sessions\(kind) attendent ta réponse")
                 + (working > 0 ? ", \(working) au travail" : "")
         }
         if timer.isActive { return "Minuteur, \(timer.label)" }
-        if working > 0 { return working == 1 ? "Une session Claude au travail" : "\(working) sessions Claude au travail" }
+        if working > 0 { return working == 1 ? "Une session\(kind) au travail" : "\(working) sessions\(kind) au travail" }
         if let track = media.track, media.isPlaying { return "\(track.title), \(track.artist)" }
         return "Rien en cours"
     }
@@ -215,9 +252,14 @@ final class IslandState: ObservableObject {
             .map { URL(fileURLWithPath: $0) }
         clipboard.items = ["Rendez-vous mardi à 14 h", "https://www.example.com/article", "git status"]
         if let name, let tab = Tab(rawValue: name) {
+            if tab == .memory { memory.loadDemo() }
             self.tab = tab
             pinnedOpen = true
             expanded = true
         }
     }
+}
+
+extension MemoryPressure {
+    var tint: Color { self == .critical ? .red : .yellow }
 }
