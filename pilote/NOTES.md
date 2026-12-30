@@ -136,7 +136,7 @@ Vérifié :
 - **Vrai Claude Code dans le terminal**, faux modèle : accepté et refusé par un clic dans l'îlot, app tuée pendant une demande, réponse donnée dans le terminal (`etape3/test-vrai-claude.py`). Commande lancée 0,2 s après le clic (un essai par lancement).
 - **Faux Claude** (`etape3/test-demandes.py`) : 500 ms, maintien d'une seconde, deux demandes simultanées, app figée, liens. L'app tourne en mode `--essai` : invisible, les clics vont à sa seule fenêtre.
 - **Délais du hook**, 20 essais, valeur courante et pire cas : app fermée 8 et 9 ms, ouverte 10 et 22 ms, figée 220 et 227 ms, tuée 8 et 10 ms. Dans une machine très chargée, app figée : 352 ms une fois, avant de compter les 200 ms depuis le démarrage.
-- **CI de GitHub** : `test-claude.sh` y tuait la machine. Il fige Îlot pendant qu'une commande orpheline se termine, et macOS envoie alors `SIGHUP` à tout le groupe de processus, programme de GitHub compris. Le script se relance donc dans sa propre session. Îlot figé, la limite y est de 500 ms au lieu de 300 : jusqu'à 326 ms mesurés sur ces machines.
+- **CI de GitHub** : `test-claude.sh` y tuait la machine. Il fige Îlot pendant qu'une commande orpheline se termine, et macOS envoie alors `SIGHUP` à tout le groupe de processus, programme de GitHub compris (vu sur macOS 15). Le script se relance donc dans sa propre session. Îlot figé, la limite y est de 500 ms au lieu de 300 : jusqu'à 326 ms mesurés sur ces machines.
 
 Défaut trouvé par ces tests et corrigé : après un gel, Îlot s'arrêtait en écrivant à un hook déjà parti.
 

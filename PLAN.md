@@ -26,7 +26,7 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
   - Limites : seulement les trois mesures où Îlot est figé. Rien ne change sur un Mac.
   - Terminé quand : 500 ms si `GITHUB_ACTIONS` vaut `true`, 300 ms sinon, et un dépassement échoue toujours.
   - Preuve attendue : essais des deux limites, puis journaux des deux jobs.
-- [ ] 3. Retirer le diagnostic et remettre la vraie CI
+- [x] 3. Retirer le diagnostic et remettre la vraie CI
   - But : une PR sans rien de temporaire.
   - Fichiers : `.github/workflows/ilot.yml` (version de `main`), `diag/`, `pilote/NOTES.md` pour noter la cause du blocage.
   - Limites : même liste de tests que `main`, aucun test sauté.
