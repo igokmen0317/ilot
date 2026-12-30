@@ -417,7 +417,9 @@ struct ClaudeView: View {
         let app = state.claude.app, t3 = state.claude.t3
         if let card = state.claude.card {
             RequestCard(state: state, card: card, count: state.claude.cards.filter { !$0.doubtful }.count).id(card.id)
-        } else if state.claude.sessions.isEmpty, state.claude.installed, state.claude.problem == nil, app.enabled, app.trusted,
+        } else if state.claude.showsJournal {
+            JournalView(state: state)
+        } else if state.claude.journal.isEmpty, state.claude.sessions.isEmpty, state.claude.installed, state.claude.problem == nil, app.enabled, app.trusted,
                   t3.enabled ? !t3.unreadable : !t3.available {
             Placeholder(symbol: "terminal", text: "Tes sessions Claude Code\(t3.enabled ? ", tes fils T3 Code" : "") et les réponses en cours dans l'app Claude apparaîtront ici")
                 .modifier(Card())
@@ -446,6 +448,10 @@ struct ClaudeView: View {
                     ForEach(state.claude.sessions.filter { session in
                         !state.claude.requests.contains { $0.session == session.id }
                     }, content: row)
+                    if !state.claude.journal.isEmpty {
+                        let count = state.claude.journal.count
+                        setup("Journal", count == 1 ? "Une demande réglée" : "\(count) demandes réglées", "Voir") { state.claude.showsJournal = true }
+                    }
                     if state.claude.sessions.isEmpty {
                         if state.claude.status == .absent || state.claude.status == .unreadable {
                             setup("Claude Code", "Ajoute des hooks à ~/.claude/settings.json, après t'avoir montré lesquels",

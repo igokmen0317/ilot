@@ -183,6 +183,13 @@ final class T3Monitor: ObservableObject {
         return card
     }
 
+    func label(_ entry: JournalEntry) -> JournalEntry {
+        guard owner(of: entry.session) != nil else { return entry }
+        var entry = entry
+        (entry.source, entry.link) = ("T3 Code", .app)
+        return entry
+    }
+
     /// Fil qui fait tourner cette session Claude Code.
     func owner(of session: String) -> String? { snapshot.natives[session].map { Self.prefix + $0 } }
 

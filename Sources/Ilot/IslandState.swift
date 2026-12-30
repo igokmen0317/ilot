@@ -82,7 +82,7 @@ final class IslandState: ObservableObject {
     /// Garde l'îlot ouvert un moment même si le pointeur est ailleurs.
     var holdUntil = Date.distantPast
     /// Plus haut pour une demande : la commande doit être lisible.
-    var expandedSize: CGSize { CGSize(width: 640, height: visibleCard == nil ? 216 : 350) }
+    var expandedSize: CGSize { CGSize(width: 640, height: visibleCard == nil && !(tab == .claude && claude.showsJournal) ? 216 : 350) }
     var visibleCard: PilotCard? { expanded && tab == .claude ? claude.card : nil }
     /// Ouvrir l'îlot quand Claude demande quelque chose.
     @Published var opensForRequests = UserDefaults.standard.object(forKey: "ouvrirDemandes") as? Bool ?? true {
@@ -193,6 +193,7 @@ final class IslandState: ObservableObject {
         guard !expanded else { return }
         holdUntil = Date() + seconds
         openedAt = Date()
+        claude.showsJournal = false
         // La liste des apps date du dernier clic : on ne la rouvre pas toute seule.
         if tab == .memory { tab = .home }
         if !claude.waiting.isEmpty { tab = .claude }

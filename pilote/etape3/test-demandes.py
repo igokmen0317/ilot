@@ -178,6 +178,49 @@ def la_bas(app):
     Hook(app, "s", evenement="SessionEnd").decision()
 
 
+def journal(app):
+    def lignes():
+        n = len(app.lignes); app.dit("journal"); fin = time.time() + 5
+        while time.time() < fin:
+            for l in app.lignes[n:]:
+                if l.startswith("journal"): return l[8:].split(" ; ") if l[8:] else []
+            time.sleep(0.02)
+        raise RuntimeError("pas de journal")
+
+    def jusqua(attendu):
+        fin = time.time() + 4
+        while time.time() < fin and lignes() != attendu: time.sleep(0.05)
+        return lignes() == attendu
+
+    c = "API_TOKEN=hunter22 npm run un"
+    h = Hook(app, "j", c, source="claude-desktop"); app.jusqua("demande=projet-j/.*/true")
+    verifie("journal : une demande en attente n'y est pas", lignes() == [], lignes())
+    time.sleep(0.7); app.dit("touche accepter"); h.decision()
+    un = "projet-j/App Claude/%s/À vérifier/API_TOKEN=••• npm run un"
+    verifie("journal : accord envoyé, secret masqué", jusqua([un % "Accord envoyé"]), lignes())
+    Hook(app, "j", c, source="claude-desktop", evenement="PostToolUse").decision()
+    verifie("journal : accepté, une fois l'exécution vue", jusqua([un % "Accepté"]), lignes())
+    h = Hook(app, "j", "rm -rf deux", source="claude-desktop"); app.jusqua("demande=projet-j/.*/true"); time.sleep(0.7)
+    app.dit("touche refuser"); h.decision()
+    deux = "projet-j/App Claude/Refus envoyé/Risqué/rm -rf deux"
+    verifie("journal : refus, le plus récent d'abord", jusqua([deux, un % "Accepté"]), lignes())
+    h = Hook(app, "j", "npm run trois", source="claude-desktop"); app.jusqua("demande=projet-j/.*/true")
+    h.p.terminate(); Hook(app, "j", evenement="Stop", source="claude-desktop").decision()
+    trois = "projet-j/App Claude/Répondu ailleurs/À vérifier/npm run trois"
+    verifie("journal : répondu ailleurs", jusqua([trois, deux, un % "Accepté"]), lignes())
+    # Session fermée : la ligne du journal mène quand même à sa conversation.
+    Hook(app, "j", evenement="SessionEnd", source="claude-desktop").decision(); app.jusqua("sessions=$")
+    app.dit("onglet claude"); time.sleep(0.5)
+    if len(sys.argv) > 1: app.dit("photo %s/liste.png" % sys.argv[1]); time.sleep(0.3)
+    # Pas de clic sur « Voir » : au-dessus, une ligne peut ouvrir Réglages Système selon le Mac.
+    app.dit("voir-journal"); time.sleep(0.8)
+    if len(sys.argv) > 1: app.dit("photo %s/journal.png" % sys.argv[1]); time.sleep(0.3)
+    app.clic((200, 95))
+    verifie("journal : un clic rouvre la conversation", app.attend("^ouvre .*epitaxy/local_abc-1", 2), app.lignes[-3:])
+    app.clic((600, 48))
+    verifie("journal : effacé", jusqua([]), lignes())
+
+
 def pannes(app):
     h = Hook(app, "k", "npm run tue"); app.jusqua("demande=projet-k/.*/true"); app.tue()
     verifie("app tuée pendant une demande : Claude reprend la main", h.decision(1) == "rien")
@@ -212,7 +255,7 @@ if __name__ == "__main__":
     # Mesure un délai : seule, sans les autres apps d'essai.
     lance("5", figee)
     fils = [threading.Thread(target=lance, args=a) for a in
-            [("1", clics), ("2", simultanees), ("3", la_bas), ("4", pannes)]]
+            [("1", clics), ("2", simultanees), ("3", la_bas), ("4", pannes), ("6", journal)]]
     for f in fils: f.start()
     for f in fils: f.join()
     shutil.rmtree(RACINE, ignore_errors=True)

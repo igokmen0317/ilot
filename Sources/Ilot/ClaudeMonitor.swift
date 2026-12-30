@@ -7,6 +7,10 @@ final class ClaudeMonitor: ObservableObject {
     @Published var sessions: [ClaudeSession] = []
     /// Demandes de Claude Code.
     @Published private(set) var cards: [PilotCard] = []
+    /// Demandes réglées, la plus récente d'abord.
+    @Published private(set) var journal: [JournalEntry] = []
+    /// Le journal remplace la liste des sessions.
+    @Published var showsJournal = false
     /// Demande douteuse que la personne veut revoir.
     @Published var reopened: PilotCard.ID?
     /// Demandes de l'app Claude (conversation), lues à l'écran.
@@ -62,6 +66,9 @@ final class ClaudeMonitor: ObservableObject {
         guard !isDemo else { return }
         let current = pilot.cards.map(t3.label)
         if current != cards { cards = current }
+        let past = pilot.journal.entries.map(t3.label)
+        if past != journal { journal = past }
+        if past.isEmpty, showsJournal { showsJournal = false }
         var found = t3.merge(pilot.sessions)
         if let session = app.session { found.append(session) }
         let order: [ClaudeSession.Status] = [.waiting, .working, .failed, .done, .idle]
@@ -88,8 +95,20 @@ final class ClaudeMonitor: ObservableObject {
     /// Répondre là-bas : aucune décision envoyée, et la conversation passe devant.
     func leave(_ card: PilotCard) {
         pilot.leave(card.id)
-        if let session = sessions.first(where: { $0.id == card.session || $0.id == t3.owner(of: card.session) }) { reveal(session) }
+        if let session = live(card.session) { reveal(session) }
     }
+
+    /// Session encore affichée, ou fil T3 Code qui la fait tourner.
+    private func live(_ id: String) -> ClaudeSession? {
+        sessions.first { $0.id == id || $0.id == t3.owner(of: id) }
+    }
+
+    func reveal(_ entry: JournalEntry) {
+        if let session = live(entry.session) { return reveal(session) }
+        reveal(entry.link, host: t3.owner(of: entry.session) == nil ? entry.host : T3Monitor.bundle)
+    }
+
+    func clearJournal() { isDemo ? journal = [] : pilot.clearJournal() }
 
     func answer(_ request: ClaudeRequest, allow: Bool) {
         requests.removeAll { $0.id == request.id }
@@ -152,9 +171,11 @@ final class ClaudeMonitor: ObservableObject {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    func reveal(_ session: ClaudeSession) {
-        if let test = Rehearsal.shared { return test.say("ouvre \(session.link)") }
-        SessionOpener.open(session.link, host: session.hostApp)
+    func reveal(_ session: ClaudeSession) { reveal(session.link, host: session.hostApp) }
+
+    private func reveal(_ link: SessionLink, host: String?) {
+        if let test = Rehearsal.shared { return test.say("ouvre \(link)") }
+        SessionOpener.open(link, host: host)
     }
 
     /// Fausse demande, pour les captures.

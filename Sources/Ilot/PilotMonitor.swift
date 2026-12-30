@@ -7,6 +7,8 @@ import PiloteCore
 @MainActor
 final class PilotMonitor {
     private(set) var state = PilotState()
+    /// Demandes réglées, en mémoire seulement.
+    private(set) var journal = Journal()
     private(set) var problem: String?
     var onChange: (() -> Void)?
 
@@ -72,6 +74,7 @@ final class PilotMonitor {
         server?.stop()
         server = nil
         state = PilotState()
+        journal = Journal()
         origins = [:]
         (Array(exits.values) + Array(launches.values)).forEach { $0.cancel() }
         exits = [:]
@@ -142,9 +145,17 @@ final class PilotMonitor {
     func answer(_ id: Request.ID, _ answer: Answer) -> Bool {
         guard let hook = hooks.removeValue(forKey: id), reviews[id] != nil || answer == .deny else { return false }
         let sent = hook.send(answer)
-        if sent { state.answered(id, answer) }
+        if sent {
+            state.answered(id, answer)
+            journal.answered(id, answer)
+        }
         onChange?()
         return sent
+    }
+
+    func clearJournal() {
+        journal.clear()
+        onChange?()
     }
 
     /// Laisse la demande à Claude, sans décision.
@@ -168,11 +179,13 @@ final class PilotMonitor {
     private func review(_ request: Request) {
         let project = state.sessions[request.session]?.directory ?? request.directory
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let review = Review(request, project: project)
+            let review = Review(request, project: project), text = JournalText(request, review)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self, self.state.requests.contains(where: { $0.id == request.id }) else { return }
-                    self.reviews[request.id] = review
+                    guard let self else { return }
+                    // Demande déjà réglée : le journal attend quand même son texte.
+                    self.journal.describe(request.id, text)
+                    if self.state.requests.contains(where: { $0.id == request.id }) { self.reviews[request.id] = review }
                     self.onChange?()
                 }
             }
@@ -184,16 +197,21 @@ final class PilotMonitor {
         let e = message.event
         // Message arrivé après la mort de Claude : la session n'existe plus.
         if let pid = message.process, !Processes.isAlive(pid) {
-            state.end(e.session, at: Date())
+            journal.close(state.end(e.session, at: Date()))
         } else {
-            state.receive(e)
+            journal.close(state.receive(e))
             origins[e.session] = Origin(process: message.process ?? origins[e.session]?.process,
                                         host: message.host ?? origins[e.session]?.host,
                                         hostSession: message.hostSession ?? origins[e.session]?.hostSession)
             if let pid = message.process { watchExit(pid) }
             if e.kind == .permissionRequest, let request = state.requests.last {
                 if message.waits, holds { hold(hook, for: request.id) }
-                if request.kind == .permission { review(request) }
+                if request.kind == .permission {
+                    if let s = state.sessions[e.session] {
+                        journal.open(JournalEntry(request, project: s.project, source: s.source.name, link: link(s), host: origins[s.id]?.host))
+                    }
+                    review(request)
+                }
                 DispatchQueue.main.async { [weak self] in self?.onRequest?() }
             }
             if e.kind == .permissionRequest, e.tool == "Bash", let pid = message.process,
@@ -224,7 +242,7 @@ final class PilotMonitor {
         source.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                for (id, origin) in self.origins where origin.process == pid { self.state.end(id, at: Date()) }
+                for (id, origin) in self.origins where origin.process == pid { self.journal.close(self.state.end(id, at: Date())) }
                 self.clean()
                 self.onChange?()
             }
@@ -240,7 +258,7 @@ final class PilotMonitor {
         let check: @MainActor () -> Void = { [weak self] in
             guard let self, self.launches[request] != nil,
                   Processes.isRunning(command, under: pid, since: since) else { return }
-            self.state.started(request, at: Date())
+            if let closed = self.state.started(request, at: Date()) { self.journal.close([closed]) }
             self.clean()
             self.onChange?()
         }

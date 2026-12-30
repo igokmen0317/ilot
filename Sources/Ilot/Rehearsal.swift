@@ -40,6 +40,9 @@ final class Rehearsal {
             mouse(.leftMouseDown, x, y)
             DispatchQueue.main.asyncAfter(deadline: .now() + (words.count > 3 ? Double(words[3]) ?? 0.05 : 0.05)) { self.mouse(.leftMouseUp, x, y) }
         case "touche": state.keys.simulate(words.last == "accepter" ? .accept : .deny)
+        case "journal":
+            say("journal " + state.claude.journal.map { "\($0.project)/\($0.source)/\($0.result.label)/\($0.text?.level.name ?? "?")/\($0.text?.command ?? $0.tool)" }.joined(separator: " ; "))
+        case "voir-journal": state.claude.showsJournal = true
         case "onglet": if let tab = Tab(rawValue: words.last ?? "") { state.tab = tab }
         case "ouvre": state.open()
         case "ferme": state.expanded = false

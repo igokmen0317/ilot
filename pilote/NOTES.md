@@ -71,7 +71,7 @@ Choix :
 - **Un doute ne retire pas une demande.** Après un refus avec commentaire, aucun signal n'arrive : si Claude passe à autre chose, la demande est marquée « douteuse », puis retirée à l'événement qui le confirme.
 - **Git n'est jamais lancé** : un dépôt peut choisir un programme que `git` exécute. Pilote lit `.git/index` et compare taille et date. « Restaurable » veut dire « ajouté à Git et inchangé », même sans commit. Index version 4 : « inconnu ».
 - **Scripts** : `./script.sh`, `make` ou `npm test` restent « à vérifier ». Pilote ne lit pas leur contenu.
-- **Pas encore fait** : journal et secrets masqués (étape 4), bilan (étape 6).
+- **Pas encore fait** : bilan (étape 6).
 
 ## Étape 2 : pilote-hook et état des sessions
 
@@ -146,6 +146,18 @@ Corrigé le 27 décembre, au changement de conversation dans l'app Claude :
 - Animation « au travail » : 3,8 % puis 1,3 % d'un cœur (fenêtre invisible, 6 s).
 
 Pas vérifié : VS Code et l'app Claude avec `pilote-hook` en direct, les raccourcis frappés au clavier (l'événement est simulé), VoiceOver.
+
+## Étape 4 : journal
+
+Fait le 30 décembre 2026.
+
+- **En mémoire seulement**, 100 demandes au plus. Effacé quand Îlot quitte ou quand on arrête de suivre Claude Code.
+- **Demandes d'autorisation seulement** : ni les questions, ni les plans, ni les demandes des autres agents de T3 Code ou de l'app Claude (conversation).
+- **Issue** : « Accepté » demande une preuve (commande vue en cours, ou `PostToolUse`). Sinon « Accord envoyé ». Un refus reste en général « Refus envoyé » : Claude n'envoie rien qui le confirme.
+- **Contenu gardé** : une phrase, et les 600 premiers caractères d'une commande. Jamais le contenu d'un fichier.
+- **Secrets** (`Secrets.swift`) : affectations, options, en-têtes, adresses, formats de clés connus, longues suites au hasard. Un secret que rien n'annonce (`echo hunter2 | …`) n'est pas reconnu. La carte d'une demande montre toujours la commande exacte.
+
+Vérifié : `JournalTests.swift`, et le parcours complet dans `etape3/test-demandes.py`. Pas vérifié : avec T3 Code en direct, VoiceOver.
 
 ## Îlot, socle commun
 
