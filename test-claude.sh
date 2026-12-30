@@ -2,6 +2,15 @@
 # Teste le suivi de Claude Code de bout en bout, sans interface, dans un dossier personnel jetable :
 # installation, vrai pilote-hook, vrai récepteur d'Îlot, délais, app fermée, figée ou tuée, désinstallation.
 set -euo pipefail
+# Le script se relance une fois dans sa propre session de processus : il fige Îlot, et macOS envoie alors
+# SIGHUP à tout le groupe de l'appelant, où la CI de GitHub a ses programmes. Ctrl-C et SIGTERM sont retransmis.
+if [[ -z "${TEST_CLAUDE_ISOLE:-}" ]]; then
+    TEST_CLAUDE_ISOLE=1 exec /usr/bin/python3 -c '
+import os,signal,subprocess,sys
+p=subprocess.Popen(["/bin/bash"]+sys.argv[1:],start_new_session=True)
+for s in (signal.SIGHUP,signal.SIGINT,signal.SIGTERM): signal.signal(s,lambda *_: os.killpg(p.pid,signal.SIGTERM))
+r=p.wait(); sys.exit(r if r>=0 else 128-r)' "$0" "$@"
+fi
 cd "$(dirname "$0")"
 BIN="$PWD/build/Ilot.app/Contents/MacOS/Ilot"
 # Chemin court : une prise locale est limitée à 103 caractères.
