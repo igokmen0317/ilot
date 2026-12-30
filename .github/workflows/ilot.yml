@@ -1,19 +1,20 @@
-# TEMPORAIRE : preuves des tâches 1 et 2 de PLAN.md. La tâche 3 remet la version de main.
+# TEMPORAIRE : la vraie CI de main, plus deux passages de test-claude.sh. La tâche 3 remet la version de main.
 name: Ilot
 on: push
 permissions:
   contents: read
 jobs:
-  preuve:
+  test:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-    name: preuve-${{ matrix.os }}
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Outils en ligne de commande seuls, comme chez une personne sans Xcode.
       - if: matrix.os == 'macos-26'
         run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
@@ -25,5 +26,11 @@ jobs:
         if: success() || failure()
       - run: ./test-claude.sh
         if: success() || failure()
-      - run: python3 diag/delai.py
+      - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
+        if: success() || failure()
+      - run: ./test-lecture.sh
+        if: success() || failure()
+      - run: ./test-app.sh
+        if: success() || failure()
+      - run: ./test-interface.sh
         if: success() || failure()
