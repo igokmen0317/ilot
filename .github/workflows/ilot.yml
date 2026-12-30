@@ -4,33 +4,26 @@ on: push
 permissions:
   contents: read
 jobs:
-  claude:
+  preuve:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-    name: claude-${{ matrix.os }}
+    name: preuve-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - if: matrix.os == 'macos-26'
         run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
+      - run: ./test-pilote.sh
+        if: success() || failure()
       - run: ./test-claude.sh
+        if: success() || failure()
       - run: ./test-claude.sh
         if: success() || failure()
       - run: ./test-claude.sh
         if: success() || failure()
-  module:
-    runs-on: macos-26
-    timeout-minutes: 10
-    env:
-      DEVELOPER_DIR: /Library/Developer/CommandLineTools
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          swift --version; find "$DEVELOPER_DIR" -iname '*Testing*' -maxdepth 9 | head -30 || true
-          F=$DEVELOPER_DIR/Library/Developer/Frameworks; L=$DEVELOPER_DIR/Library/Developer/usr/lib; ls "$F" "$L" || true
-          swift test -Xswiftc -F -Xswiftc "$F" -Xlinker -F -Xlinker "$F" -Xlinker -rpath -Xlinker "$F" -Xlinker -rpath -Xlinker "$L" \
-            -Xswiftc -plugin-path -Xswiftc "$DEVELOPER_DIR/usr/lib/swift/host/plugins/testing" --filter PiloteCoreTests 2>&1 | tail -25
+      - run: python3 diag/delai.py
+        if: success() || failure()
