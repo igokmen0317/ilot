@@ -1,12 +1,25 @@
-# TEMPORAIRE : diagnostic du blocage de test-claude.sh. À annuler ensuite.
+# TEMPORAIRE : diagnostic du blocage de test-claude.sh, et tests isolés. À annuler ensuite.
 name: Ilot
 on: push
 permissions:
   contents: read
   checks: write
 jobs:
-  diagnostic:
-    name: diag-rapide
+  tests:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - run: ./test-interface.sh
+      - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
+        if: success() || failure()
+  gel:
+    strategy:
+      fail-fast: false
+      matrix:
+        quoi: [app, mini]
+    name: gel-${{ matrix.quoi }}
     runs-on: macos-15
     timeout-minutes: 7
     env:
@@ -14,49 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh
-      - name: préparation
-        run: |
-          cd "$RUNNER_TEMP"; echo départ > jalons.txt; : > sortie.txt
-          cat > envoi.py <<'P'
-          import json, os, subprocess, time, urllib.request
-          D = os.environ["RUNNER_TEMP"]
-          base = "%s/repos/%s/check-runs" % (os.environ["GITHUB_API_URL"], os.environ["GITHUB_REPOSITORY"])
-          def api(methode, url, texte):
-              corps = dict(name="rapide", head_sha=os.environ["GITHUB_SHA"], status="completed", conclusion="neutral",
-                           output=dict(title="rapide", summary="diagnostic", text=texte[-60000:]))
-              r = urllib.request.Request(url, json.dumps(corps).encode(), method=methode, headers={
-                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
-              return json.load(urllib.request.urlopen(r, timeout=5))
-          def lis(nom, n):
-              with open(D + "/" + nom, errors="replace") as f: return "".join(f.readlines()[-n:])
-          url = base + "/%d" % api("POST", base, "départ")["id"]
-          open(D + "/pret", "w").close()
-          ps, debut, n = "", time.time(), 0
-          while time.time() - debut < 330:
-              if n % 6 == 0:
-                  ps = "".join(l[:170] + "\n" for l in subprocess.run(["ps", "-axo", "pid,ppid,stat,time,command"], capture_output=True, text=True).stdout.splitlines()
-                               if any(m in l for m in ("Runner.", "Ilot", "pilote", "test-diag", "faux.py", "lsof")))
-              n += 1
-              try: api("PATCH", url, "%s envoi %d\n%s\n--- sortie\n%s\n--- jalons\n%s" % (time.strftime("%T"), n, ps, lis("sortie.txt", 12), lis("jalons.txt", 60)))
-              except Exception as x: open(D + "/erreurs.txt", "a").write(repr(x) + "\n")
-              time.sleep(0.15)
-          P
-          cd "$GITHUB_WORKSPACE"
-          # Copie du test qui note chaque commande, sans lancer de programme ni ralentir.
-          python3 - <<'P'
-          t = open("test-claude.sh").read()
-          repere = 'cd "$(dirname "$0")"\n'
-          assert t.count(repere) == 1
-          t = t.replace(repere, repere + "set -o functrace\ntrap 'echo \"$ESSAI ${SECONDS}s l.$LINENO ${BASH_COMMAND:0:110}\" >> \"$RUNNER_TEMP/jalons.txt\"' DEBUG\n")
-          open("test-diag.sh", "w").write(t)
-          P
-          bash -n test-diag.sh
-      - name: envoyeur
-        run: |
-          RUNNER_TRACKING_ID= nohup python3 "$RUNNER_TEMP/envoi.py" > /dev/null 2> "$RUNNER_TEMP/erreurs.txt" < /dev/null &
-          for i in {1..40}; do [ -f "$RUNNER_TEMP/pret" ] && break; sleep 0.25; done; ls -l "$RUNNER_TEMP/pret"
-      - name: test
+        if: matrix.quoi == 'app'
+      - run: swiftc diag/mini.swift -o "$RUNNER_TEMP/mini"
+        if: matrix.quoi == 'mini'
+      - run: |
+          J="$RUNNER_TEMP/j.txt"; echo départ > "$J"
+          RUNNER_TRACKING_ID= nohup python3 diag/envoi.py "resultat-${{ matrix.quoi }}" "$J" > "$RUNNER_TEMP/err.txt" 2>&1 < /dev/null &
+          for i in {1..40}; do [ -f "$RUNNER_TEMP/j.txt.pret" ] && break; sleep 0.25; done; ls "$RUNNER_TEMP/j.txt.pret"
+      - run: MINI="$RUNNER_TEMP/mini" python3 diag/essais.py ${{ matrix.quoi }} "$RUNNER_TEMP/j.txt"
         timeout-minutes: 4
-        run: for i in 1 2 3 4 5; do echo "=== essai $i"; ESSAI=$i bash ./test-diag.sh || echo "code $?"; done > "$RUNNER_TEMP/sortie.txt" 2>&1
       - if: always()
-        run: cat "$RUNNER_TEMP/sortie.txt" "$RUNNER_TEMP/erreurs.txt"
+        run: tail -5 "$RUNNER_TEMP/j.txt"
