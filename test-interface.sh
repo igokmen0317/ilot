@@ -35,10 +35,11 @@ attend "minuteur arrêté" 150 largeur
 ./geste survole 512 5; attend "réouverture" $OUVERT largeur; ./geste clic 262 16; sleep 0.5; photo 8-activation
 ./geste clic 298 16; sleep 0.5; photo 9-calendrier; loin; sleep 1
 
-# Sessions de Claude Code, par le vrai pilote-hook. Aucun bouton : la réponse se donne dans Claude.
+# Sessions de Claude Code, par le vrai pilote-hook.
 hook() { printf '{"session_id":"%s","cwd":"/x/projet","tool_name":"Bash","tool_input":{"command":"npm run build"},"reason":"permission_denied","hook_event_name":"%s"}' "$1" "$2" | CLAUDE_CODE_ENTRYPOINT="${3:-cli}" /bin/sh -c "$CMD"; }
 hook s1 UserPromptSubmit; attend "au travail : îlot élargi" 278 largeur
-hook s2 PermissionRequest claude-vscode; sleep 0.8; photo 5-attente
+# Ce hook attend une réponse : en arrière-plan, comme dans Claude.
+hook s2 PermissionRequest claude-vscode & sleep 0.8; photo 5-attente
 survol; sleep 1; photo 6-claude; loin; sleep 1
 hook s2 Interrupt; hook s1 Interrupt; attend "refus dans Claude : retour au repos" 150 largeur
 hook s1 UserPromptSubmit; attend "nouveau prompt" 278 largeur
