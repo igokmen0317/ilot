@@ -1,55 +1,18 @@
-# TEMPORAIRE : diagnostic du blocage de test-claude.sh. À annuler ensuite.
+# TEMPORAIRE : chaque test dans son job, car test-claude.sh bloque la machine. À annuler ensuite.
 name: Ilot
 on: push
 permissions:
   contents: read
-  checks: write
 jobs:
-  diagnostic:
-    name: diag-jalons
+  verif:
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ["./test-pilote.sh", "/usr/bin/python3 -I pilote/etape3/test-demandes.py", "./test-interface.sh"]
+    name: ${{ matrix.test }}
     runs-on: macos-15
-    timeout-minutes: 6
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh
-      - name: préparation
-        run: |
-          cat > "$RUNNER_TEMP/outils.sh" <<'S'
-          api() { curl -sS -m 5 -X "$1" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs$2" -d @-; }
-          corps() { jq -n --arg n "$1" --arg s "$GITHUB_SHA" --arg t "$(tail -c 50000 "$2")" '{name:$n,head_sha:$s,status:"completed",conclusion:"neutral",output:{title:$n,summary:"diagnostic",text:$t}}'; }
-          cree() { corps "$1" "$2" | api POST "" | jq -er .id; }
-          maj() { corps "$2" "$3" | api PATCH "/$1" > /dev/null; }
-          S
-          source "$RUNNER_TEMP/outils.sh"
-          echo départ > "$RUNNER_TEMP/jalons.txt"; sw_vers >> "$RUNNER_TEMP/jalons.txt"
-          cp "$RUNNER_TEMP/jalons.txt" "$RUNNER_TEMP/vie.txt"
-          cree jalons "$RUNNER_TEMP/jalons.txt" > "$RUNNER_TEMP/id1"
-          cree vie "$RUNNER_TEMP/vie.txt" > "$RUNNER_TEMP/id2"
-          # Copie du test où chaque commande principale s'annonce avant de s'exécuter.
-          python3 - <<'P'
-          import os
-          t = open("test-claude.sh").read()
-          repere = 'cd "$(dirname "$0")"\n'
-          assert t.count(repere) == 1
-          t = t.replace(repere, repere + '''source "$RUNNER_TEMP/outils.sh"
-          jalon() { echo "$(date +%T) $1" >> "$RUNNER_TEMP/jalons.txt"; maj "$(cat "$RUNNER_TEMP/id1")" jalons "$RUNNER_TEMP/jalons.txt" 2>/dev/null || true; }
-          trap 'jalon "l.$LINENO $BASH_COMMAND"' DEBUG
-          '''.replace("\n          ", "\n"))
-          open("test-diag.sh", "w").write(t)
-          P
-          bash -n test-diag.sh
-      - name: battement
-        run: |
-          cat > "$RUNNER_TEMP/vie.sh" <<'S'
-          source "$RUNNER_TEMP/outils.sh"
-          for i in $(seq 1 60); do
-            { echo "== $(date +%T) $(uptime)"; ps -axo pid,ppid,stat,time,command | grep -E 'Runner\.|Ilot|pilote|test-diag|faux.py|lsof|grep -rls' | grep -v 'grep -E' | cut -c1-160; tail -3 "$RUNNER_TEMP/sortie.txt"; } >> "$RUNNER_TEMP/vie.txt" 2>&1
-            maj "$(cat "$RUNNER_TEMP/id2")" vie "$RUNNER_TEMP/vie.txt"; sleep 2
-          done
-          S
-          RUNNER_TRACKING_ID= nohup bash "$RUNNER_TEMP/vie.sh" > /dev/null 2>&1 < /dev/null &
-      - name: test
-        timeout-minutes: 3
-        run: bash ./test-diag.sh 2>&1 | tee "$RUNNER_TEMP/sortie.txt"
+      - run: ${{ matrix.test }}
