@@ -125,7 +125,11 @@ final class IslandController {
         try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
-    private func place(_ size: CGSize) { panel.setFrame(frame(for: size), display: true) }
+    private func place(_ size: CGSize) {
+        panel.setFrame(frame(for: size), display: true)
+        // L'îlot a pu s'élargir sous un pointeur immobile : macOS ne signale alors aucune entrée.
+        watchMouse()
+    }
 
     /// Agrandit tout de suite, ne rétrécit qu'une fois l'animation terminée.
     private func layout() {

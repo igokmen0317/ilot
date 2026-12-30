@@ -145,6 +145,20 @@ def simultanees(app):
     for s in "tv": Hook(app, s, evenement="SessionEnd").decision()
 
 
+def questions(app):
+    """Signalées dans l'îlot, mais la réponse se donne dans Claude."""
+    for outil, texte in [("AskUserQuestion", "te pose une question"), ("ExitPlanMode", "propose un plan")]:
+        app.dit("ferme"); app.jusqua("ouvert=false")
+        champs = dict(tool_name=outil, tool_input={"questions": []})
+        Hook(app, "r", **champs).decision()
+        e = app.jusqua("ouvert=true .*sessions=%s$" % texte)
+        verifie("%s : l'îlot s'ouvre et la signale" % outil, True)
+        verifie("... sans bouton ni raccourci", "demande=aucune touches= " in e, e)
+        Hook(app, "r", evenement="PostToolUse", **champs).decision()
+        verifie("... retirée une fois la réponse donnée", app.jusqua("sessions=réfléchit$") is not None)
+        Hook(app, "r", evenement="SessionEnd").decision(); app.jusqua("sessions=$")
+
+
 def la_bas(app):
     for session, source, lien in [("w", "claude-vscode", r'vsCode.*/tmp/projet-w.*anthropic.claude-code/open\?session=w'),
                                   ("c", "claude-desktop", "claudeApp.*claude://claude.ai/epitaxy/local_abc-1")]:
@@ -164,12 +178,17 @@ def la_bas(app):
     # Clic sur une ligne de session.
     Hook(app, "l", evenement="Stop", source="claude-desktop").decision(); app.jusqua("sessions=a fini")
     n = sum(l.startswith("ouvre") for l in app.lignes)
-    app.dit("onglet claude"); time.sleep(0.5); app.clic((200, 110)); time.sleep(0.4)
+    app.dit("onglet claude"); time.sleep(0.5)
+    # Première ligne, ou deuxième si le Mac demande l'accès Accessibilité au-dessus : à x = 200, celle-là n'est que du texte.
+    for y in (55, 110):
+        if sum(l.startswith("ouvre") for l in app.lignes) == n:
+            app.clic((200, y)); time.sleep(0.4)
     verifie("clic sur une session : sa conversation", sum(l.startswith("ouvre") for l in app.lignes) == n + 1, app.lignes[-3:])
     Hook(app, "l", evenement="SessionEnd").decision()
     h = Hook(app, "q", evenement="PermissionRequest", tool_name="AskUserQuestion", tool_input={"questions": []})
     verifie("question : laissée à Claude, sans attendre", h.decision() == "rien" and h.duree < 0.4, h.duree)
     Hook(app, "q", evenement="SessionEnd").decision()
+    questions(app)
     # Répondu dans Claude : le hook est arrêté par SIGTERM.
     h = Hook(app, "s", "npm run ici"); app.jusqua("demande=projet-s/.*/true"); h.p.terminate()
     verifie("hook arrêté par Claude : muet", h.decision() == "rien")
@@ -231,7 +250,9 @@ def pannes(app):
 def figee(app):
     os.kill(app.p.pid, signal.SIGSTOP)
     h = Hook(app, "f", "npm run fige"); d = h.decision()
-    verifie("app figée : muet en %d ms" % (h.duree * 1000), d == "rien" and h.duree < 0.3)
+    # 500 ms sur GitHub seulement : un à-coup de leurs machines ne doit pas faire échouer la CI.
+    limite = 0.5 if os.environ.get("GITHUB_ACTIONS") == "true" else 0.3
+    verifie("app figée : muet en %d ms" % (h.duree * 1000), d == "rien" and h.duree < limite)
     os.kill(app.p.pid, signal.SIGCONT)
     e = app.jusqua("projet-f/.*/false")
     verifie("... au réveil, elle ne propose plus de répondre", "touches= " in e, e)
