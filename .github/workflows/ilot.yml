@@ -14,12 +14,12 @@ jobs:
       - run: ./test-interface.sh
       - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
         if: success() || failure()
-  gel:
+  variante:
     strategy:
       fail-fast: false
       matrix:
-        quoi: [app, mini]
-    name: gel-${{ matrix.quoi }}
+        v: [temoin, sans-stop, sans-faux, pause]
+    name: v-${{ matrix.v }}
     runs-on: macos-15
     timeout-minutes: 7
     env:
@@ -27,14 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh
-        if: matrix.quoi == 'app'
-      - run: swiftc diag/mini.swift -o "$RUNNER_TEMP/mini"
-        if: matrix.quoi == 'mini'
       - run: |
-          J="$RUNNER_TEMP/j.txt"; echo départ > "$J"
-          RUNNER_TRACKING_ID= nohup python3 diag/envoi.py "resultat-${{ matrix.quoi }}" "$J" > "$RUNNER_TEMP/err.txt" 2>&1 < /dev/null &
+          python3 diag/variante.py ${{ matrix.v }} && bash -n test-diag.sh
+          echo "J=$RUNNER_TEMP/j.txt" >> "$GITHUB_ENV"; J="$RUNNER_TEMP/j.txt"; echo départ > "$J"
+          RUNNER_TRACKING_ID= nohup python3 diag/envoi.py "resultat-${{ matrix.v }}" "$J" > "$RUNNER_TEMP/err.txt" 2>&1 < /dev/null &
           for i in {1..40}; do [ -f "$RUNNER_TEMP/j.txt.pret" ] && break; sleep 0.25; done; ls "$RUNNER_TEMP/j.txt.pret"
-      - run: MINI="$RUNNER_TEMP/mini" python3 diag/essais.py ${{ matrix.quoi }} "$RUNNER_TEMP/j.txt"
-        timeout-minutes: 4
+      - timeout-minutes: 4
+        run: |
+          for i in 1 2 3 4; do echo "=== essai $i"; ESSAI=$i bash ./test-diag.sh || echo "code $?"; echo "FIN ESSAI $i" >> "$J"; done > "$RUNNER_TEMP/sortie.txt" 2>&1
+          sleep 2
       - if: always()
-        run: tail -5 "$RUNNER_TEMP/j.txt"
+        run: cat "$RUNNER_TEMP/sortie.txt"
