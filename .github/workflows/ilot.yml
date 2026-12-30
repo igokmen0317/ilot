@@ -1,40 +1,22 @@
-# TEMPORAIRE : diagnostic du blocage de test-claude.sh, et tests isolés. À annuler ensuite.
+# TEMPORAIRE : preuve de la cause du blocage de test-claude.sh. À annuler ensuite.
 name: Ilot
 on: push
 permissions:
   contents: read
-  checks: write
 jobs:
-  tests:
-    runs-on: macos-15
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: ./build.sh
-      - run: ./test-interface.sh
-        timeout-minutes: 4
-      - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
-        if: success() || failure()
-  variante:
+  groupe:
     strategy:
       fail-fast: false
       matrix:
-        v: [enfant-long, enfant-tue, sans-fork, sans-exit]
-    name: v-${{ matrix.v }}
-    runs-on: macos-15
-    timeout-minutes: 7
-    env:
-      GH_TOKEN: ${{ github.token }}
+        os: [macos-15, macos-26]
+    name: groupe-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: python3 diag/variante.py ${{ matrix.v }} && bash -n test-diag.sh && ./build.sh
-      - run: |
-          echo "J=$RUNNER_TEMP/j.txt" >> "$GITHUB_ENV"; J="$RUNNER_TEMP/j.txt"; echo départ > "$J"
-          RUNNER_TRACKING_ID= nohup python3 diag/envoi.py "resultat-${{ matrix.v }}" "$J" > "$RUNNER_TEMP/err.txt" 2>&1 < /dev/null &
-          for i in {1..40}; do [ -f "$RUNNER_TEMP/j.txt.pret" ] && break; sleep 0.25; done; ls "$RUNNER_TEMP/j.txt.pret"
-      - timeout-minutes: 4
-        run: |
-          for i in 1 2 3 4; do echo "=== essai $i"; ESSAI=$i bash ./test-diag.sh || echo "code $?"; echo "FIN ESSAI $i" >> "$J"; done > "$RUNNER_TEMP/sortie.txt" 2>&1
-          sleep 2
-      - if: always()
-        run: cat "$RUNNER_TEMP/sortie.txt"
+      - if: matrix.os == 'macos-26'
+        run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
+      - run: ./build.sh
+      - run: python3 diag/groupe.py
+      - if: matrix.os == 'macos-26'
+        run: ./test-pilote.sh
