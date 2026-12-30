@@ -6,46 +6,50 @@ permissions:
   checks: write
 jobs:
   diagnostic:
-    strategy:
-      fail-fast: false
-      matrix:
-        cas: [direct, intermediaire]
-    name: diag-${{ matrix.cas }}
+    name: diag-jalons
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - run: ./build.sh
-      - name: observateur
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CAS: ${{ matrix.cas }}
+      - name: préparation
         run: |
-          cat > "$RUNNER_TEMP/obs.sh" <<'S'
-          W=$(pgrep -f 'Runner.Worker' | head -1)
-          etat() { ps -axo pid,ppid,stat,etime,time,command | grep -E 'Runner\.|Ilot|pilote|test-claude|faux.py|lsof|sleep' | grep -v grep | cut -c1-200; }
-          { echo "worker=$W"; etat; } > "$RUNNER_TEMP/obs.txt"
-          for i in $(seq 1 90); do
-            echo "$i worker=$(ps -o stat=,time= -p $W | tr -s ' ') trace=$(wc -l < "$RUNNER_TEMP/trace.txt" 2>/dev/null | tr -d ' ')" >> "$RUNNER_TEMP/obs.txt"
-            [ -f "$RUNNER_TEMP/fini" ] && break; sleep 1
-          done
-          { echo "--- fini: $(cat "$RUNNER_TEMP/fini" 2>/dev/null || echo NON)"; etat
-            echo "--- trace"; tail -40 "$RUNNER_TEMP/trace.txt" | cut -c1-300
-            echo "--- ok"; grep -aE '^(ok|ÉCHEC)' "$RUNNER_TEMP/trace.txt"
-            for p in $W $(pgrep -f 'pilote-seul|pilote-hook'); do echo "--- sample $p"; sudo sample $p 1 2>/dev/null | head -70 | cut -c1-200; done
-          } >> "$RUNNER_TEMP/obs.txt" 2>&1
-          jq -n --arg n "resultat-$CAS" --arg s "$GITHUB_SHA" --arg t "$(head -c 60000 "$RUNNER_TEMP/obs.txt")" \
-            '{name:$n,head_sha:$s,status:"completed",conclusion:"neutral",output:{title:$n,summary:"diagnostic",text:$t}}' |
-            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d @- > "$RUNNER_TEMP/envoi.txt" 2>&1
+          cat > "$RUNNER_TEMP/outils.sh" <<'S'
+          api() { curl -sS -m 5 -X "$1" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs$2" -d @-; }
+          corps() { jq -n --arg n "$1" --arg s "$GITHUB_SHA" --arg t "$(tail -c 50000 "$2")" '{name:$n,head_sha:$s,status:"completed",conclusion:"neutral",output:{title:$n,summary:"diagnostic",text:$t}}'; }
+          cree() { corps "$1" "$2" | api POST "" | jq -er .id; }
+          maj() { corps "$2" "$3" | api PATCH "/$1" > /dev/null; }
           S
-          touch "$RUNNER_TEMP/trace.txt"
-          # Sans l'identifiant de suivi du runner, l'observateur n'est pas tué à la fin de l'étape.
-          RUNNER_TRACKING_ID= nohup bash "$RUNNER_TEMP/obs.sh" > /dev/null 2>&1 < /dev/null &
+          source "$RUNNER_TEMP/outils.sh"
+          echo départ > "$RUNNER_TEMP/jalons.txt"; sw_vers >> "$RUNNER_TEMP/jalons.txt"
+          cp "$RUNNER_TEMP/jalons.txt" "$RUNNER_TEMP/vie.txt"
+          cree jalons "$RUNNER_TEMP/jalons.txt" > "$RUNNER_TEMP/id1"
+          cree vie "$RUNNER_TEMP/vie.txt" > "$RUNNER_TEMP/id2"
+          # Copie du test où chaque commande principale s'annonce avant de s'exécuter.
+          python3 - <<'P'
+          import os
+          t = open("test-claude.sh").read()
+          repere = 'cd "$(dirname "$0")"\n'
+          assert t.count(repere) == 1
+          t = t.replace(repere, repere + '''source "$RUNNER_TEMP/outils.sh"
+          jalon() { echo "$(date +%T) $1" >> "$RUNNER_TEMP/jalons.txt"; maj "$(cat "$RUNNER_TEMP/id1")" jalons "$RUNNER_TEMP/jalons.txt" 2>/dev/null || true; }
+          trap 'jalon "l.$LINENO $BASH_COMMAND"' DEBUG
+          '''.replace("\n          ", "\n"))
+          open("test-diag.sh", "w").write(t)
+          P
+          bash -n test-diag.sh
+      - name: battement
+        run: |
+          cat > "$RUNNER_TEMP/vie.sh" <<'S'
+          source "$RUNNER_TEMP/outils.sh"
+          for i in $(seq 1 60); do
+            { echo "== $(date +%T) $(uptime)"; ps -axo pid,ppid,stat,time,command | grep -E 'Runner\.|Ilot|pilote|test-diag|faux.py|lsof|grep -rls' | grep -v 'grep -E' | cut -c1-160; tail -3 "$RUNNER_TEMP/sortie.txt"; } >> "$RUNNER_TEMP/vie.txt" 2>&1
+            maj "$(cat "$RUNNER_TEMP/id2")" vie "$RUNNER_TEMP/vie.txt"; sleep 2
+          done
+          S
+          RUNNER_TRACKING_ID= nohup bash "$RUNNER_TEMP/vie.sh" > /dev/null 2>&1 < /dev/null &
       - name: test
         timeout-minutes: 3
-        run: |
-          code=0
-          if [ "${{ matrix.cas }}" = direct ]; then bash -x ./test-claude.sh > "$RUNNER_TEMP/trace.txt" 2>&1 || code=$?
-          else /usr/bin/python3 -c 'import subprocess,sys; sys.exit(subprocess.call(["bash","-x","./test-claude.sh"]))' > "$RUNNER_TEMP/trace.txt" 2>&1 || code=$?; fi
-          echo "$code" > "$RUNNER_TEMP/fini"; tail -30 "$RUNNER_TEMP/trace.txt"; sleep 15; cat "$RUNNER_TEMP/envoi.txt" | head -5
+        run: bash ./test-diag.sh 2>&1 | tee "$RUNNER_TEMP/sortie.txt"
