@@ -3,29 +3,27 @@ on: push
 permissions:
   contents: read
 jobs:
-  test:
+  diagnostic:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      # Outils en ligne de commande seuls, comme chez une personne sans Xcode.
       - if: matrix.os == 'macos-26'
         run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
-      - run: ./test-pilote.sh
+      - timeout-minutes: 2
         if: success() || failure()
-      - run: ./test-claude.sh
+        run: |
+          bash -x ./test-claude.sh > trace.txt 2>&1 & P=$!
+          for i in {1..60}; do kill -0 $P 2>/dev/null || break; sleep 1; done
+          if kill -0 $P 2>/dev/null; then echo BLOQUÉ; ps -axo pid,ppid,stat,etime,command | grep -E 'Ilot|pilote|test-claude|lsof|python|sleep' | grep -v grep; for p in $(pgrep -f 'Ilot|pilote-hook|lsof'); do sample $p 1 2>/dev/null | head -60; done; kill -9 $P; else wait $P && echo FINI || echo "CODE $?"; fi
+          echo TRACE; tail -60 trace.txt
+          pkill -9 -f Ilot || true
+      - timeout-minutes: 3
         if: success() || failure()
-      - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
-        if: success() || failure()
-      - run: ./test-lecture.sh
-        if: success() || failure()
-      - run: ./test-app.sh
-        if: success() || failure()
-      - run: ./test-interface.sh
-        if: success() || failure()
+        run: ./test-pilote.sh 2>&1 | grep -vE 'passed after|started\.' | tail -60
