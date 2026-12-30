@@ -14,7 +14,7 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
   - Terminé quand : le script tourne dans son propre groupe de processus, un échec y rend toujours un code
     d'erreur, et il passe 3 fois de suite sur macOS 15 et 26, lancé comme dans la vraie CI.
   - Preuve attendue : journaux des deux jobs.
-- [ ] 2. `test-pilote.sh` trouve le module `Testing` sans Xcode
+- [x] 2. `test-pilote.sh` trouve le module `Testing` sans Xcode
   - But : les tests de `PiloteCore` tournent aussi sur macOS 26 avec les outils en ligne de commande seuls.
   - Fichiers : `test-pilote.sh` seulement.
   - Limites : rien ne change quand Xcode est installé.
@@ -42,5 +42,7 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
   programme de GitHub, qui meurt. Vu en direct sur macOS 15. Îlot n'y est pour rien.
 
 ## Plus tard
-- Limite de 300 ms, Îlot figé : dépassée une fois en CI (307 ms, contre 208 ms une autre fois). À revoir si ça revient.
+- Limite de 300 ms, Îlot figé : dépassée 3 fois en CI sur macOS 15 (300, 307 et 326 ms), ce qui bloque la tâche 1.
+  Le hook s'arrête seul à 200 ms et rend la main vers 215 ms. Sur les deux macOS, 339 essais n'ont pas dépassé
+  250 ms, mais un lancement sans Îlot a pris 108 ms au lieu de 21. Limite à revoir pour la CI : décision d'Ilhan.
 - `NOTES.md` cite une étape 6 (bilan) sans la décrire, et aucune étape 5 : à préciser avant de les planifier.
