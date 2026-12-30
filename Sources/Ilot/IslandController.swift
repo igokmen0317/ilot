@@ -13,6 +13,12 @@ final class IslandHostingView: NSHostingView<IslandView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// Prévenu par macOS quand le pointeur entre dans l'îlot.
+final class Entrance: NSResponder {
+    var onEnter: (() -> Void)?
+    override func mouseEntered(with event: NSEvent) { onEnter?() }
+}
+
 /// Place la fenêtre en haut de l'écran et l'ajuste à la taille visible de l'îlot,
 /// pour ne jamais intercepter les clics destinés à la barre des menus.
 @MainActor
@@ -21,6 +27,8 @@ final class IslandController {
     let panel: IslandPanel
     private var bag = Set<AnyCancellable>()
     private var shrink: DispatchWorkItem?
+    private let entrance = Entrance()
+    /// Ne tourne que si l'îlot est ouvert ou sous le pointeur.
     private var mouseWatch: Timer?
     private var hoverStart: Date?
     private var ticksOutside = 0
@@ -66,6 +74,17 @@ final class IslandController {
         measureScreen()
         panel.orderFrontRegardless()
 
+        entrance.onEnter = { [weak self] in self?.watchMouse() }
+        host.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect, .enabledDuringMouseDrag],
+                                            owner: entrance))
+        // Ouvert sans le pointeur, par une demande par exemple : il faudra le refermer.
+        state.$expanded.filter { $0 }.sink { [weak self] _ in self?.watchMouse() }.store(in: &bag)
+        // Le pointeur est peut-être déjà dessus.
+        watchMouse()
+    }
+
+    private func watchMouse() {
+        guard mouseWatch == nil else { return }
         let watch = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.followMouse() }
         }
@@ -124,7 +143,8 @@ final class IslandController {
 
     /// Ouvre après un court survol, referme quand le pointeur s'éloigne.
     private func followMouse() {
-        guard !state.pinnedOpen, !menuOpen else { return }
+        guard !menuOpen else { return }
+        guard !state.pinnedOpen else { return stopWatching() }
         // Marge en haut : au bord de l'écran, le pointeur est sur la limite du cadre.
         let margin: CGFloat = state.expanded ? 12 : 1
         let inside = frame(for: state.size).insetBy(dx: -margin, dy: -margin).contains(NSEvent.mouseLocation)
@@ -145,6 +165,12 @@ final class IslandController {
             }
         } else {
             hoverStart = nil
+            if !inside { stopWatching() }
         }
+    }
+
+    private func stopWatching() {
+        mouseWatch?.invalidate()
+        mouseWatch = nil
     }
 }

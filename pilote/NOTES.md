@@ -166,7 +166,7 @@ Décision du 26 décembre : Pilote n'est pas une app à part. **Îlot** porte la
 - `PiloteCore` et `pilote-hook` restent des cibles séparées, testables sans interface.
 - L'emploi du temps reprend le calendrier d'Îlot, donc Google Agenda via Réglages Système › Comptes Internet. Îlot n'ouvre toujours aucune connexion réseau.
 - Pilote **remplace** le suivi de Claude Code d'Îlot (`ClaudeHook.swift`). Garder les deux poserait deux hooks et deux réponses pour une même demande. L'installation devra retirer les anciens.
-- Îlot vérifie la souris toutes les 80 ms en permanence. C'est contraire à « aucune session : aucun minuteur » : à remplacer par un suivi du survol.
+- Îlot ne suit la souris (toutes les 80 ms) que s'il est ouvert ou sous le pointeur : macOS le prévient de l'entrée du pointeur. Avant le 30 décembre 2026, c'était en permanence.
 
 ## À faire sur le Mac
 

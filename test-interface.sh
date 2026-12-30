@@ -27,7 +27,7 @@ loin; attend "minuteur : îlot élargi" 278 largeur
 survol; sleep 1; ./geste clic 740 136; sleep 0.3; loin
 attend "minuteur arrêté" 150 largeur
 
-./geste va 512 5; attend "réouverture" $OUVERT largeur; ./geste clic 262 16; sleep 0.5; photo 8-activation
+./geste survole 512 5; attend "réouverture" $OUVERT largeur; ./geste clic 262 16; sleep 0.5; photo 8-activation
 ./geste clic 298 16; sleep 0.5; photo 9-calendrier; loin; sleep 1
 
 # Sessions de Claude Code, par le vrai pilote-hook. Aucun bouton : la réponse se donne dans Claude.

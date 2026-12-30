@@ -12,4 +12,5 @@ attend() { # nom, valeur attendue, commande : réessaie 4 s
 }
 OUVERT=640
 loin() { ./geste va 100 600; }
-survol() { loin; ./geste va 512 5; }
+# Un vrai mouvement : macOS ne signale pas toujours un pointeur téléporté.
+survol() { loin; ./geste survole 512 5; }
