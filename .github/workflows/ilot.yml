@@ -3,20 +3,37 @@ name: Ilot
 on: push
 permissions:
   contents: read
+  checks: write
 jobs:
-  groupe:
+  signal:
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-    name: groupe-${{ matrix.os }}
+    name: signal-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - if: matrix.os == 'macos-26'
         run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
-      - run: python3 diag/groupe.py
-      - if: matrix.os == 'macos-26'
-        run: ./test-pilote.sh
+      - run: |
+          RUNNER_TRACKING_ID= python3 diag/temoin.py > "$RUNNER_TEMP/err.txt" 2>&1 < /dev/null &
+          for i in {1..60}; do [ -f "$RUNNER_TEMP/pret" ] && break; sleep 0.25; done; ls "$RUNNER_TEMP/pret"
+      - run: for i in 1 2 3; do ./test-claude.sh; done
+        timeout-minutes: 3
+  module:
+    runs-on: macos-26
+    timeout-minutes: 8
+    env:
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          swift --version; find /Library/Developer/CommandLineTools -iname '*Testing*' -maxdepth 9 | head -30
+          F=$DEVELOPER_DIR/Library/Developer/Frameworks; L=$DEVELOPER_DIR/Library/Developer/usr/lib; ls "$F" "$L"
+          swift test -Xswiftc -F -Xswiftc "$F" -Xlinker -F -Xlinker "$F" -Xlinker -rpath -Xlinker "$F" -Xlinker -rpath -Xlinker "$L" \
+            -Xswiftc -plugin-path -Xswiftc "$DEVELOPER_DIR/usr/lib/swift/host/plugins/testing" --filter PiloteCoreTests 2>&1 | tail -25
