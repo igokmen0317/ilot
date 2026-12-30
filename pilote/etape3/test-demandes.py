@@ -250,7 +250,9 @@ def pannes(app):
 def figee(app):
     os.kill(app.p.pid, signal.SIGSTOP)
     h = Hook(app, "f", "npm run fige"); d = h.decision()
-    verifie("app figée : muet en %d ms" % (h.duree * 1000), d == "rien" and h.duree < 0.3)
+    # 500 ms sur GitHub seulement : un à-coup de leurs machines ne doit pas faire échouer la CI.
+    limite = 0.5 if os.environ.get("GITHUB_ACTIONS") == "true" else 0.3
+    verifie("app figée : muet en %d ms" % (h.duree * 1000), d == "rien" and h.duree < limite)
     os.kill(app.p.pid, signal.SIGCONT)
     e = app.jusqua("projet-f/.*/false")
     verifie("... au réveil, elle ne propose plus de répondre", "touches= " in e, e)

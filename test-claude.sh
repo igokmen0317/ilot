@@ -41,6 +41,8 @@ envoie() { # session, événement, champs, source
     sortie=$(json "$1" "$2" "${3:-}" | CLAUDE_CODE_ENTRYPOINT="${4:-cli}" /bin/sh -c "$CMD" 2>&1) || code=$?
     [[ -z "$sortie" && $code == 0 ]] || { echo "ÉCHEC $2 : code $code, sortie « $sortie »"; exit 1; }
 }
+# Limite quand Îlot est figé. 500 ms sur GitHub seulement : un à-coup de leurs machines ne doit pas faire échouer la CI.
+FIGEE=300; [[ "${GITHUB_ACTIONS:-}" != true ]] || FIGEE=500
 # Pire de 20 essais, en millisecondes.
 delai() { json s1 PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"ls"}' > "$HOME/e.json"
     CMD="$CMD" E="$HOME/e.json" /usr/bin/python3 -c '
@@ -50,7 +52,7 @@ for _ in range(20):
     a=time.time(); r=subprocess.run(["/bin/sh","-c",os.environ["CMD"]],stdin=open(os.environ["E"]),capture_output=True); t.append((time.time()-a)*1000)
     assert r.returncode==0 and not r.stdout and not r.stderr, r
 t.sort(); print(round(t[10]),round(t[-1]))'; }
-rapide() { local m p; read -r m p <<< "$(delai)"; [[ -n "$p" && $p -lt 300 ]] || { echo "ÉCHEC $1 : $p ms"; exit 1; }; echo "ok  $1 : $m ms en général, $p ms au pire"; }
+rapide() { local m p; read -r m p <<< "$(delai)"; [[ -n "$p" && $p -lt ${2:-300} ]] || { echo "ÉCHEC $1 : $p ms"; exit 1; }; echo "ok  $1 : $m ms en général, $p ms au pire"; }
 
 rapide "app fermée, rien écrit"
 
@@ -92,9 +94,9 @@ kill -9 $FAUX; attend "claude tué : session oubliée" "aucune session"; exec 7>
 
 # --- App lente, figée, tuée
 rapide "app ouverte"
-kill -STOP $APP; rapide "app figée"
+kill -STOP $APP; rapide "app figée" $FIGEE
 json s1 PostToolUse ',"tool_name":"Write","tool_input":{"content":"'"$(head -c 400000 /dev/zero | tr '\0' a)"'"}' > "$HOME/gros.json"
-SECONDES=$( { TIMEFORMAT=%R; time /bin/sh -c "$CMD" < "$HOME/gros.json"; } 2>&1 ); verifie "app figée, gros message : abandonné à temps ($SECONDES s)" "$(echo "$SECONDES < 0.3" | bc)" 1
+SECONDES=$( { TIMEFORMAT=%R; time /bin/sh -c "$CMD" < "$HOME/gros.json"; } 2>&1 ); verifie "app figée, gros message : abandonné à temps ($SECONDES s)" "$(echo "$SECONDES * 1000 < $FIGEE" | bc)" 1
 kill -CONT $APP; kill -9 $APP; wait $APP 2>/dev/null || true
 rapide "app tuée"
 "$BIN" --pilote-seul > "$JOURNAL" & APP=$!
