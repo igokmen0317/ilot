@@ -1,31 +1,51 @@
+# TEMPORAIRE : diagnostic du blocage de test-claude.sh. À annuler ensuite.
 name: Ilot
 on: push
 permissions:
   contents: read
+  checks: write
 jobs:
-  test:
+  diagnostic:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+        cas: [direct, intermediaire]
+    name: diag-${{ matrix.cas }}
+    runs-on: macos-15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      # Outils en ligne de commande seuls, comme chez une personne sans Xcode.
-      - if: matrix.os == 'macos-26'
-        run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
-      - run: ./test-pilote.sh
-        if: success() || failure()
-      - run: ./test-claude.sh
-        if: success() || failure()
-      - run: /usr/bin/python3 -I pilote/etape3/test-demandes.py
-        if: success() || failure()
-      - run: ./test-lecture.sh
-        if: success() || failure()
-      - run: ./test-app.sh
-        if: success() || failure()
-      - run: ./test-interface.sh
-        if: success() || failure()
+      - name: observateur
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAS: ${{ matrix.cas }}
+        run: |
+          cat > "$RUNNER_TEMP/obs.sh" <<'S'
+          W=$(pgrep -f 'Runner.Worker' | head -1)
+          etat() { ps -axo pid,ppid,stat,etime,time,command | grep -E 'Runner\.|Ilot|pilote|test-claude|faux.py|lsof|sleep' | grep -v grep | cut -c1-200; }
+          { echo "worker=$W"; etat; } > "$RUNNER_TEMP/obs.txt"
+          for i in $(seq 1 90); do
+            echo "$i worker=$(ps -o stat=,time= -p $W | tr -s ' ') trace=$(wc -l < "$RUNNER_TEMP/trace.txt" 2>/dev/null | tr -d ' ')" >> "$RUNNER_TEMP/obs.txt"
+            [ -f "$RUNNER_TEMP/fini" ] && break; sleep 1
+          done
+          { echo "--- fini: $(cat "$RUNNER_TEMP/fini" 2>/dev/null || echo NON)"; etat
+            echo "--- trace"; tail -40 "$RUNNER_TEMP/trace.txt" | cut -c1-300
+            echo "--- ok"; grep -aE '^(ok|ÉCHEC)' "$RUNNER_TEMP/trace.txt"
+            for p in $W $(pgrep -f 'pilote-seul|pilote-hook'); do echo "--- sample $p"; sudo sample $p 1 2>/dev/null | head -70 | cut -c1-200; done
+          } >> "$RUNNER_TEMP/obs.txt" 2>&1
+          jq -n --arg n "resultat-$CAS" --arg s "$GITHUB_SHA" --arg t "$(head -c 60000 "$RUNNER_TEMP/obs.txt")" \
+            '{name:$n,head_sha:$s,status:"completed",conclusion:"neutral",output:{title:$n,summary:"diagnostic",text:$t}}' |
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/check-runs" -d @- > "$RUNNER_TEMP/envoi.txt" 2>&1
+          S
+          touch "$RUNNER_TEMP/trace.txt"
+          # Sans l'identifiant de suivi du runner, l'observateur n'est pas tué à la fin de l'étape.
+          RUNNER_TRACKING_ID= nohup bash "$RUNNER_TEMP/obs.sh" > /dev/null 2>&1 < /dev/null &
+      - name: test
+        timeout-minutes: 3
+        run: |
+          code=0
+          if [ "${{ matrix.cas }}" = direct ]; then bash -x ./test-claude.sh > "$RUNNER_TEMP/trace.txt" 2>&1 || code=$?
+          else /usr/bin/python3 -c 'import subprocess,sys; sys.exit(subprocess.call(["bash","-x","./test-claude.sh"]))' > "$RUNNER_TEMP/trace.txt" 2>&1 || code=$?; fi
+          echo "$code" > "$RUNNER_TEMP/fini"; tail -30 "$RUNNER_TEMP/trace.txt"; sleep 15; cat "$RUNNER_TEMP/envoi.txt" | head -5
