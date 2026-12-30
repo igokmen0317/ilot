@@ -178,7 +178,11 @@ def la_bas(app):
     # Clic sur une ligne de session.
     Hook(app, "l", evenement="Stop", source="claude-desktop").decision(); app.jusqua("sessions=a fini")
     n = sum(l.startswith("ouvre") for l in app.lignes)
-    app.dit("onglet claude"); time.sleep(0.5); app.clic((200, 110)); time.sleep(0.4)
+    app.dit("onglet claude"); time.sleep(0.5)
+    # Première ligne, ou deuxième si le Mac demande l'accès Accessibilité au-dessus : à x = 200, celle-là n'est que du texte.
+    for y in (55, 110):
+        if sum(l.startswith("ouvre") for l in app.lignes) == n:
+            app.clic((200, y)); time.sleep(0.4)
     verifie("clic sur une session : sa conversation", sum(l.startswith("ouvre") for l in app.lignes) == n + 1, app.lignes[-3:])
     Hook(app, "l", evenement="SessionEnd").decision()
     h = Hook(app, "q", evenement="PermissionRequest", tool_name="AskUserQuestion", tool_input={"questions": []})
