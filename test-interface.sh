@@ -17,6 +17,11 @@ attend "puis fermeture" 150 largeur
 attend "musique : îlot élargi" 278 largeur; photo 2-musique
 ./geste musique Stopped
 attend "musique arrêtée" 150 largeur
+# À côté de l'îlot au repos, mais dans l'îlot élargi.
+loin; ./geste survole 400 5; sleep 0.6; attend "pointeur à côté : reste fermé" 150 largeur
+./geste musique Playing; attend "îlot élargi sous un pointeur immobile : ouverture" $OUVERT largeur
+loin; attend "puis fermeture, pointeur parti" 278 largeur
+./geste musique Stopped; attend "retour au repos" 150 largeur
 
 printf un | pbcopy; sleep 1; printf deux | pbcopy; sleep 1
 survol; attend "survol : ouverture" $OUVERT largeur
