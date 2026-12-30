@@ -20,6 +20,12 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
   - Limites : rien ne change quand Xcode est installé.
   - Terminé quand : tous les tests passent sur macOS 15 (Xcode) et macOS 26 (sans Xcode).
   - Preuve attendue : résumé `Test run with … passed` des deux jobs.
+- [ ] 4. Îlot figé : 500 ms sur GitHub, 300 ms ailleurs (à faire avant la 3)
+  - But : un à-coup d'une machine GitHub ne fait plus échouer la CI.
+  - Fichiers : `test-claude.sh` et `pilote/etape3/test-demandes.py`.
+  - Limites : seulement les trois mesures où Îlot est figé. Rien ne change sur un Mac.
+  - Terminé quand : 500 ms si `GITHUB_ACTIONS` vaut `true`, 300 ms sinon, et un dépassement échoue toujours.
+  - Preuve attendue : essais des deux limites, puis journaux des deux jobs.
 - [ ] 3. Retirer le diagnostic et remettre la vraie CI
   - But : une PR sans rien de temporaire.
   - Fichiers : `.github/workflows/ilot.yml` (version de `main`), `diag/`, `pilote/NOTES.md` pour noter la cause du blocage.
@@ -40,9 +46,8 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
 - 30 décembre 2026 : cause du blocage de la CI. `test-claude.sh` fige Îlot (`kill -STOP`) pendant qu'une commande
   orpheline du faux Claude se termine. macOS envoie alors `SIGHUP` à tout le groupe de processus, où se trouve aussi le
   programme de GitHub, qui meurt. Vu en direct sur macOS 15. Îlot n'y est pour rien.
+- 30 décembre 2026, accord d'Ilhan : Îlot figé, limite de 500 ms sur GitHub seulement. Les 300 ms y étaient dépassées de
+  temps en temps (300, 307 et 326 ms sur macOS 15) alors que le hook rend la main vers 215 ms.
 
 ## Plus tard
-- Limite de 300 ms, Îlot figé : dépassée 3 fois en CI sur macOS 15 (300, 307 et 326 ms), ce qui bloque la tâche 1.
-  Le hook s'arrête seul à 200 ms et rend la main vers 215 ms. Sur les deux macOS, 339 essais n'ont pas dépassé
-  250 ms, mais un lancement sans Îlot a pris 108 ms au lieu de 21. Limite à revoir pour la CI : décision d'Ilhan.
 - `NOTES.md` cite une étape 6 (bilan) sans la décrire, et aucune étape 5 : à préciser avant de les planifier.
