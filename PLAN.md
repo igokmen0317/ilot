@@ -7,7 +7,7 @@ Les numéros ne sont jamais réutilisés : la tâche 7 a ses preuves dans `.preu
 Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CLAUDE.md`, tests réparés.
 
 ## Tâches
-- [ ] 1. `test-claude.sh` ne bloque plus la CI
+- [x] 1. `test-claude.sh` ne bloque plus la CI
   - But : la CI va jusqu'au bout au lieu de perdre la machine.
   - Fichiers : `test-claude.sh` seulement.
   - Limites : aucune vérification retirée ou assouplie, aucun changement dans `Sources/`.
@@ -20,7 +20,7 @@ Une CI qui va au bout et une PR n° 1 prête à fusionner : survol corrigé, `CL
   - Limites : rien ne change quand Xcode est installé.
   - Terminé quand : tous les tests passent sur macOS 15 (Xcode) et macOS 26 (sans Xcode).
   - Preuve attendue : résumé `Test run with … passed` des deux jobs.
-- [ ] 4. Îlot figé : 500 ms sur GitHub, 300 ms ailleurs (à faire avant la 3)
+- [x] 4. Îlot figé : 500 ms sur GitHub, 300 ms ailleurs (à faire avant la 3)
   - But : un à-coup d'une machine GitHub ne fait plus échouer la CI.
   - Fichiers : `test-claude.sh` et `pilote/etape3/test-demandes.py`.
   - Limites : seulement les trois mesures où Îlot est figé. Rien ne change sur un Mac.

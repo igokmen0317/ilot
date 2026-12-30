@@ -1,4 +1,3 @@
-# TEMPORAIRE : la vraie CI de main, plus deux passages de test-claude.sh. La tâche 3 remet la version de main.
 name: Ilot
 on: push
 permissions:
@@ -19,10 +18,6 @@ jobs:
         run: echo "DEVELOPER_DIR=/Library/Developer/CommandLineTools" >> "$GITHUB_ENV"
       - run: ./build.sh
       - run: ./test-pilote.sh
-        if: success() || failure()
-      - run: ./test-claude.sh
-        if: success() || failure()
-      - run: ./test-claude.sh
         if: success() || failure()
       - run: ./test-claude.sh
         if: success() || failure()
